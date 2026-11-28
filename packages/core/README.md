@@ -67,4 +67,6 @@ Put code here only when two or more packages need it.
 
 `@rackrot/pi-core/retrieval` (embedder, reranker, BM25 and fusion helpers) does not bring the ONNX runtime with it. A package that uses the `onnx` provider depends on `@huggingface/transformers` itself and passes a loader: `createEmbedder(cfg, () => import("@huggingface/transformers"))`.
 
+`@rackrot/pi-core/decision` holds the System One client shared by pi-skill-index and pi-memory: `createDecider(cfg, { typesafe, laya })` returns `ask(state, questions)` with a yes-probability per question. The calling package depends on `@typesafe-ai/sdk` (and optionally `@receptron/laya`) and passes loaders, like the transformers loader above.
+
 > Published with `pnpm publish` so the `workspace:` dependency ranges resolve to real versions; earlier releases were not installable from npm.
