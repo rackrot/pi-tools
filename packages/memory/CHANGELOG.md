@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v1.0.2...pi-memory-v1.1.0) (2026-11-28)
+
+
+### Features
+
+* **memory:** supersession, optional decision checks and session digests ([80849a9](https://github.com/rackrot/pi-tools/commit/80849a9ee02ffd25fdebd6df6a560c1c68ddec8f))
+
+
+### Bug Fixes
+
+* **memory:** keep the injected section stable between compactions ([a06d978](https://github.com/rackrot/pi-tools/commit/a06d9786d3f529fcee03ca868e8969edc53b5957))
+
 ## [1.0.2](https://github.com/rackrot/pi-tools/compare/pi-memory-v1.0.1...pi-memory-v1.0.2) (2026-11-28)
 
 
