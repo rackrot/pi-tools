@@ -50,6 +50,8 @@ export interface Memory {
 	embedder?: Embedder;
 	reranker?: Reranker;
 	decider?: Decider;
+	/** The injected section, built once and kept until `resetInjection`: see inject.ts. */
+	injection?: string;
 	/** The pi session id; recorded on notes this session writes so they link to its digest. */
 	sessionId?: string;
 	embedError?: string;

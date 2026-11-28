@@ -13,7 +13,7 @@ import { missingModels } from "@rackrot/pi-core/retrieval";
 import { loadConfig } from "./config.ts";
 import { digestSession } from "./digest.ts";
 import { isRepoRoot } from "./git.ts";
-import { buildInjection } from "./inject.ts";
+import { injectionFor, resetInjection } from "./inject.ts";
 import { type Summarize, summarizeProject } from "./summary.ts";
 import { createMemory, kickEmbeddings, type Memory, registerTools } from "./tools.ts";
 import { type ConfiguredConfig, guardReason, inspectRoot, nextSteps, setupVault } from "./vault.ts";
@@ -261,7 +261,13 @@ export default function (pi: ExtensionAPI) {
 	pi.on("before_agent_start", async (event, ctx) => {
 		const m = await get(ctx.cwd);
 		if (!m.cfg.autoInject) return;
-		(event.systemPromptOptions.sections ??= {}).memory = buildInjection(m);
+		(event.systemPromptOptions.sections ??= {}).memory = injectionFor(m);
+	});
+
+	// The cache is broken by compaction anyway, so this is the time to pick up changed notes.
+	pi.on("session_compact", async () => {
+		const m = await memory?.catch(() => undefined);
+		if (m) resetInjection(m);
 	});
 
 	pi.on("tool_call", (event, ctx) => {
