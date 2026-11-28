@@ -1,11 +1,22 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import type { Decider } from "@rackrot/pi-core/decision";
 import { loadConfig } from "../src/config.ts";
+import { checkWrite, filterRelevant } from "../src/decide.ts";
+import { digestSession } from "../src/digest.ts";
 import { GitSync } from "../src/git.ts";
+import { buildInjection } from "../src/inject.ts";
 import { findSecret } from "../src/note.ts";
 import { INDEX_END, INDEX_START } from "../src/overview.ts";
 import { summarizeProject } from "../src/summary.ts";
@@ -15,6 +26,7 @@ import {
 	memoryRead,
 	memorySearch,
 	memoryWrite,
+	noteTarget,
 	type WriteParams,
 } from "../src/tools.ts";
 import { type ConfiguredConfig, nextSteps, setupVault } from "../src/vault.ts";
@@ -369,4 +381,90 @@ test("a pull that leaves conflict markers in uncommitted edits is reported and s
 	await sync.pull();
 	assert.match(sync.disabled ?? "", /conflict markers: Note\.md/);
 	assert.equal(notes.length, 1);
+});
+
+test("a superseded note is marked, ranked after current notes, and not injected", async () => {
+	const { m } = await setup();
+	memoryWrite(m, note({ title: "Deploy old", body: "Deploy with capistrano.", pin: true }));
+	memoryWrite(
+		m,
+		note({
+			title: "Deploy new",
+			body: "Deploy with capistrano replaced by blue green.",
+			supersedes: ["Agent/Deploy old.md"],
+		}),
+	);
+	const out = await memorySearch(m, { query: "deploy capistrano", scope: "global" });
+	assert.ok(out.indexOf("Deploy new") < out.indexOf("Deploy old"));
+	assert.match(out, /Deploy old.*\[superseded by Deploy new\]/);
+	assert.ok(!buildInjection(m).includes("Pinned: Deploy old"));
+	assert.throws(
+		() => memoryWrite(m, note({ title: "Other", body: "x y z", supersedes: ["Agent/Missing.md"] })),
+		/Cannot supersede/,
+	);
+});
+
+test("decision checks block injection, advise on outdated notes, and fail open", async () => {
+	const { m } = await setup();
+	m.cfg.decision.threshold = 0.5;
+	memoryWrite(m, note({ title: "Deploy old", body: "Deploy with capistrano." }));
+	const fake = (over: Record<string, number>): Decider => ({
+		ask: async (_s, q) => Object.fromEntries(Object.keys(q).map((k) => [k, over[k] ?? 0])),
+	});
+	const p = note({ title: "Deploy new", body: "Deploy with capistrano replaced by blue green." });
+	const rel = noteTarget(m, p).rel;
+
+	const out = await checkWrite(m, fake({ "outdates:Agent/Deploy old.md": 0.9 }), rel, p);
+	assert.match(out.advice.join(), /supersedes: \["Agent\/Deploy old\.md"\]/);
+	assert.equal((await checkWrite(m, fake({ injection: 0.9 }), rel, p)).blocked !== undefined, true);
+	// Between the thresholds a write is not blocked: a false positive must not refuse a legitimate rule.
+	assert.equal((await checkWrite(m, fake({ injection: 0.6 }), rel, p)).blocked, undefined);
+
+	const down: Decider = {
+		ask: async () => {
+			throw new Error("503");
+		},
+	};
+	const failed = await checkWrite(m, down, rel, p);
+	assert.equal(failed.blocked, undefined);
+	assert.match(failed.advice.join(), /skipped: 503/);
+	const notes = [{ id: 1, path: "Agent/Deploy old.md", title: "Deploy old", body: "x" }];
+	assert.deepEqual((await filterRelevant(m, down, "deploy", notes)).notes, notes);
+});
+
+test("session digest is written as a log note from prose only, and refused when short or leaking", async () => {
+	const { m, root } = await setup();
+	const msg = (role: string, text: string) => ({
+		type: "message",
+		message: { role, content: text },
+	});
+	const entries = [
+		msg("user", "why does upload fail?"),
+		msg("assistant", "Timezone bug in fixtures."),
+		{ type: "message", message: { role: "toolResult", content: "SECRET-TOOL-OUTPUT" } },
+		msg("user", "fix it"),
+		msg("user", "and add a test"),
+	];
+	let prompt = "";
+	const call = async (_s: string, p: string) => {
+		prompt = p;
+		return "- Upload failure was a timezone bug in fixtures.";
+	};
+	assert.match(
+		await digestSession(m, call, { id: "abcdef123456", entries: entries.slice(0, 2) }),
+		/too short/,
+	);
+	assert.equal(
+		await digestSession(m, call, { id: "abcdef123456", entries }),
+		"session digest written",
+	);
+	assert.ok(!prompt.includes("SECRET-TOOL-OUTPUT") && prompt.includes("Timezone bug"));
+	const files = readdirSync(join(root, "Agent", "Projects", m.project.slug, "Log"));
+	assert.match(files[0], /^\d{4}-\d{2}-\d{2} abcdef12\.md$/);
+
+	const leak = await digestSession(m, async () => "key AKIAIOSFODNN7EXAMPLE", {
+		id: "zzzzzzzz1111",
+		entries,
+	});
+	assert.match(leak, /^rejected/);
 });

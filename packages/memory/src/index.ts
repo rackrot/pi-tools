@@ -11,9 +11,10 @@ import { registerConfigSection } from "@rackrot/pi-core/config-ui";
 import { callModel } from "@rackrot/pi-core/model-call";
 import { missingModels } from "@rackrot/pi-core/retrieval";
 import { loadConfig } from "./config.ts";
+import { digestSession } from "./digest.ts";
 import { isRepoRoot } from "./git.ts";
 import { buildInjection } from "./inject.ts";
-import { summarizeProject } from "./summary.ts";
+import { type Summarize, summarizeProject } from "./summary.ts";
 import { createMemory, kickEmbeddings, type Memory, registerTools } from "./tools.ts";
 import { type ConfiguredConfig, guardReason, inspectRoot, nextSteps, setupVault } from "./vault.ts";
 
@@ -238,6 +239,7 @@ export default function (pi: ExtensionAPI) {
 		void (async () => {
 			try {
 				const m = await get(ctx.cwd);
+				m.sessionId = ctx.sessionManager.getSessionId();
 				const missing = missingModels([m.cfg.embedding, m.cfg.reranker]);
 				if (missing.length)
 					notify(
@@ -271,23 +273,26 @@ export default function (pi: ExtensionAPI) {
 		if (reason) return { block: true, reason };
 	});
 
-	/** Runs the summary worker once; never throws. */
-	const summarize = async (m: Memory, ctx: ExtensionContext, force: boolean) => {
+	/** Runs a summary-model job (Overview prose or session digest) once; never throws. */
+	const withSummaryModel = async (
+		m: Memory,
+		ctx: ExtensionContext,
+		job: (call: Summarize) => Promise<string>,
+	) => {
 		const { model, timeoutSeconds } = m.cfg.summary;
 		if (!model) return "memory.summary.model is not set";
 		try {
-			return await summarizeProject(
-				m,
-				(system, prompt) =>
-					callModel(ctx, model, { system, prompt, maxTokens: 2000, timeoutSeconds }).then(
-						(r) => r.text,
-					),
-				{ force },
+			return await job((system, prompt) =>
+				callModel(ctx, model, { system, prompt, maxTokens: 2000, timeoutSeconds }).then(
+					(r) => r.text,
+				),
 			);
 		} catch (e) {
 			return `summary failed: ${(e as Error).message}`;
 		}
 	};
+	const summarize = (m: Memory, ctx: ExtensionContext, force: boolean) =>
+		withSummaryModel(m, ctx, (call) => summarizeProject(m, call, { force }));
 
 	pi.registerCommand("memory-summarize", {
 		description:
@@ -306,6 +311,14 @@ export default function (pi: ExtensionAPI) {
 			if (m.cfg.summary.enabled && m.cfg.summary.model) {
 				const result = await summarize(m, ctx, false);
 				if (/^(summary failed|rejected)/.test(result)) notify(`memory: ${result}`, "warning");
+				if (m.sessionId) {
+					const id = m.sessionId;
+					const entries = ctx.sessionManager.getBranch();
+					const digest = await withSummaryModel(m, ctx, (call) =>
+						digestSession(m, call, { id, entries }),
+					);
+					if (/^(summary failed|rejected)/.test(digest)) notify(`memory: ${digest}`, "warning");
+				}
 			}
 			await m.sync.finalize();
 			await m.embedding;
@@ -324,6 +337,7 @@ export default function (pi: ExtensionAPI) {
 				"warning",
 			);
 		clearTimeout(timer);
+		await m.decider?.close?.().catch(() => {});
 		m.index.close();
 	});
 }

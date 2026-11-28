@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { createDecider, type Decider } from "@rackrot/pi-core/decision";
 import {
 	createEmbedder,
 	createReranker,
@@ -9,6 +10,7 @@ import {
 	type Reranker,
 } from "@rackrot/pi-core/retrieval";
 import { Type } from "typebox";
+import { checkWrite, filterRelevant } from "./decide.ts";
 import { GitSync, type SyncOptions } from "./git.ts";
 import { embedPending, searchNotes, VaultIndex } from "./index-db.ts";
 import {
@@ -19,6 +21,7 @@ import {
 	parseNote,
 	safeName,
 	serializeNote,
+	setField,
 	similarity,
 	TYPES,
 } from "./note.ts";
@@ -46,11 +49,16 @@ export interface Memory {
 	hashes: Map<string, string>;
 	embedder?: Embedder;
 	reranker?: Reranker;
+	decider?: Decider;
+	/** The pi session id; recorded on notes this session writes so they link to its digest. */
+	sessionId?: string;
 	embedError?: string;
 	embedding?: Promise<void>;
 }
 
 /** The ONNX runtime is this package's dependency, not pi-core's; it is imported on first use. */
+/** @receptron/laya is an optional peer; the specifier is a variable so it is not resolved up front. */
+const layaSpec = "@receptron/laya";
 const loadTransformers = () => import("@huggingface/transformers");
 
 export async function createMemory(
@@ -70,6 +78,10 @@ export async function createMemory(
 		hashes: new Map(),
 		embedder: createEmbedder(cfg.embedding, loadTransformers),
 		reranker: cfg.reranker && createReranker(cfg.reranker, loadTransformers),
+		decider: createDecider(cfg.decision, {
+			typesafe: () => import("@typesafe-ai/sdk") as never,
+			laya: () => import(layaSpec),
+		}),
 	};
 }
 
@@ -101,6 +113,9 @@ function accepts(m: Memory, scope: SearchScope): (path: string) => boolean {
 	return (p) => !isArchived(m, p) && inScope(p);
 }
 
+const SUPERSEDED_NOTE = (n: { supersededBy?: string }) =>
+	n.supersededBy ? ` [superseded by ${n.supersededBy}]` : "";
+
 function snippet(body: string, query: string): string {
 	const text = body.replace(/\s+/g, " ");
 	const lower = text.toLowerCase();
@@ -125,8 +140,18 @@ export async function memorySearch(
 		p.limit ?? 8,
 	);
 	if (m.embedError) errors.push(`embedding index: ${m.embedError}`);
-	const body = notes.length
-		? notes.map((n) => `- ${n.title} (${n.path})\n  ${snippet(n.body, p.query)}`).join("\n")
+	let shown = notes;
+	if (m.decider) {
+		const r = await filterRelevant(m, m.decider, p.query, notes);
+		shown = r.notes;
+		if (r.error) errors.push(r.error);
+		else if (!shown.length && notes.length)
+			return `No relevant notes: the decision model judged all ${notes.length} candidates unrelated to "${p.query}". Memory likely does not cover this; check the code or ask.`;
+	}
+	const body = shown.length
+		? shown
+				.map((n) => `- ${n.title} (${n.path})${SUPERSEDED_NOTE(n)}\n  ${snippet(n.body, p.query)}`)
+				.join("\n")
 		: `No notes match "${p.query}".`;
 	return errors.length
 		? `${body}\n\nSearch fell back to partial results:\n${errors.map((e) => `- ${e}`).join("\n")}`
@@ -163,6 +188,8 @@ export interface WriteParams {
 	pin?: boolean;
 	status?: "open" | "done";
 	links?: string[];
+	/** Vault-relative paths of agent notes this one replaces; each is marked superseded. */
+	supersedes?: string[];
 }
 
 const label = (m: Memory, scope: Scope) => (scope === "project" ? m.project.slug : "global");
@@ -187,14 +214,22 @@ function ensureOverview(m: Memory) {
 	m.sync.mark(rel, m.project.slug);
 }
 
-export function memoryWrite(m: Memory, p: WriteParams): string {
-	if (p.type === "overview" && p.scope !== "project")
-		throw new Error("overview notes belong to the project scope");
+/** The note's file name and vault-relative path. */
+export function noteTarget(m: Memory, p: WriteParams) {
 	const name = p.type === "overview" ? "Overview" : safeName(p.title);
 	if (!name)
 		throw new Error("title is empty after removing characters that are not allowed in file names");
 	const dir = p.scope === "project" ? projectRel(m.cfg, m.project.slug) : agentRel(m.cfg);
-	const rel = posix.join(dir, p.scope === "project" ? (SUBFOLDER[p.type] ?? "") : "", `${name}.md`);
+	return {
+		name,
+		rel: posix.join(dir, p.scope === "project" ? (SUBFOLDER[p.type] ?? "") : "", `${name}.md`),
+	};
+}
+
+export function memoryWrite(m: Memory, p: WriteParams): string {
+	if (p.type === "overview" && p.scope !== "project")
+		throw new Error("overview notes belong to the project scope");
+	const { name, rel } = noteTarget(m, p);
 	const { abs } = resolveInVault(m.cfg, rel, true);
 
 	const secret = findSecret(`${p.title}\n${p.body}`);
@@ -232,6 +267,16 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 				`Not created: ${twin.n.path} is a near-duplicate (${Math.round(twin.s * 100)}% similar). memory_read it and update it with memory_write using its title, or make the new note distinct.`,
 			);
 	}
+	const old = (p.supersedes ?? []).map((path) => {
+		const r = resolveInVault(m.cfg, /\.md$/.test(path) ? path : `${path}.md`, true);
+		if (r.rel === rel || !existsSync(r.abs) || isArchived(m, r.rel))
+			throw new Error(
+				`Cannot supersede ${r.rel}: it must be another existing, unarchived agent note.`,
+			);
+		return r;
+	});
+	if (old.length) fm.supersedes = old.map((o) => `[[${posix.basename(o.rel, ".md")}]]`);
+	if (m.sessionId) fm.session = m.sessionId;
 	if (p.pin !== undefined) fm.pin = p.pin;
 	const status = p.status ?? (p.type === "handoff" && !fm.status ? "open" : undefined);
 	if (status) fm.status = status;
@@ -247,9 +292,23 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 	m.hashes.set(rel, hashText(text));
 	m.index.indexFile(rel);
 	m.sync.mark(rel, label(m, p.scope));
-	if (p.scope === "project") refreshIndex(m);
+	for (const o of old) {
+		const next = setField(
+			setField(readFileSync(o.abs, "utf8"), "status", "superseded"),
+			"superseded_by",
+			JSON.stringify(`[[${name}]]`),
+		);
+		writeFileSync(o.abs, next);
+		if (m.hashes.has(o.rel)) m.hashes.set(o.rel, hashText(next));
+		m.index.indexFile(o.rel);
+		m.sync.mark(
+			o.rel,
+			o.rel.startsWith(`${projectRel(m.cfg, m.project.slug)}/`) ? m.project.slug : "global",
+		);
+	}
+	if (p.scope === "project" || old.length) refreshIndex(m);
 	kickEmbeddings(m);
-	return `Wrote ${rel}`;
+	return `Wrote ${rel}${old.length ? `; marked superseded: ${old.map((o) => o.rel).join(", ")}` : ""}`;
 }
 
 export function memoryArchive(m: Memory, path: string): string {
@@ -330,9 +389,21 @@ export function registerTools(pi: ExtensionAPI, get: (cwd: string) => Promise<Me
 				Type.Union([Type.Literal("open"), Type.Literal("done")], { description: "For handoffs" }),
 			),
 			links: Type.Optional(Type.Array(Type.String(), { description: "Titles of related notes" })),
+			supersedes: Type.Optional(
+				Type.Array(Type.String(), {
+					description:
+						"Vault-relative paths of agent notes this one replaces (e.g. an outdated decision); they are kept as history but ranked lower and not injected",
+				}),
+			),
 		}),
 		async execute(_id, params, _signal, _update, ctx) {
-			return text(memoryWrite(await get(ctx.cwd), params as WriteParams));
+			const m = await get(ctx.cwd);
+			const p = params as WriteParams;
+			const check = m.decider
+				? await checkWrite(m, m.decider, noteTarget(m, p).rel, p)
+				: { advice: [] };
+			if (check.blocked) return text(check.blocked);
+			return text([memoryWrite(m, p), ...check.advice].join("\n\n"));
 		},
 	});
 	pi.registerTool({

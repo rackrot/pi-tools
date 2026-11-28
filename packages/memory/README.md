@@ -117,7 +117,8 @@ stored, so project notes work across machines. Notes have `type`, `created`, `up
 - refuses to create a note whose title and body are at least 60% word-similar (Jaccard) to an existing one in the same folder;
 - refuses to update a note that was not read in this session, or whose file changed since it was read;
 - refuses bodies that look like secrets (AWS keys, GitHub tokens, private keys, `sk-` keys, `password|secret|token = ...`);
-- only writes under `<agentDir>/`.
+- only writes under `<agentDir>/`;
+- takes `supersedes: [paths]` for notes it replaces: they get `status: superseded` and `superseded_by` in frontmatter, stay searchable (marked `[superseded by ...]`, ranked after current notes) and are left out of the injection. The new note records `supersedes`.
 
 Search indexes every `.md` under the root (not `.obsidian`, `.git`, `.trash`, `node_modules`, or the archive) in an
 SQLite database at `<agentDir of pi>/rackrot/memory/index.db`, outside the vault. Embeddings are built in the
@@ -130,6 +131,19 @@ Each project's `Overview.md` ends with an auto-generated note index between `<!-
 The prose above the markers is kept up to date by a one-shot, tool-less model call (`callModel` from `@rackrot/pi-core/model-call`, the same mechanism as pi-council). At session end, before the final commit, if the project has at least `summary.minChanges` (default 3) note writes/archives since the last summary, the worker sends the current prose, the note list and the bodies of notes changed since `summarized` (1500 chars each, 12000 total) and replaces the prose, keeping the marker block and frontmatter, resetting `summary-changes` and setting `summarized`. Output is dropped if empty, over ~3000 characters, containing the markers, or matching the secret scan; it is also skipped when a human edited `Overview.md` since the session last saw it or while the call ran. Any failure (timeout, auth, model) is reported and never blocks the final commit or push. A lone Overview commit reads `refresh summary`.
 
 Config under `memory.summary` (either layer): `model` (`provider/id` or `{model, thinking}`; **no default** — unset skips the worker, and the session's own model is never used, to avoid surprise cost), `enabled` (default true), `minChanges` (3), `timeoutSeconds` (60). `/memory-summarize` runs it now for the current project, ignoring `minChanges` and `enabled`. At most one call per project per session.
+
+## Session digests
+
+At session end the same model that refreshes the Overview (`memory.summary.model`; unset skips this too) also writes `Agent/Projects/<slug>/Log/<date> <session>.md`: a digest of the session's user and assistant prose (tool calls and results are not sent; the last 24000 characters are kept), saying what was asked, what was decided and why, and what was left open. Sessions with fewer than 3 user messages are skipped; output that is empty, over 6000 characters or matching the secret scan is dropped. Notes written during the session carry its id in `session:` frontmatter. Digests are ordinary log notes: searchable, never injected. They answer "why did we decide X" when the decision note alone does not. The transcript is sent to the summary model, so pick one you are happy to show session text to.
+
+## Decision model (optional)
+
+`memory.decision` (**global layer only**, since it names an endpoint that receives note text) enables a System One model, the same config as `skillIndex.decision`: `enabled` (default false), `provider` (`typesafe` for any `/v1/systemone` endpoint, or `laya` for local ONNX), `baseUrl`, `model`, `apiKeyEnv`, `threshold` (default 0.5), `injectionThreshold` (default 0.7; blocking a write needs more certainty than advice does). It answers yes/no questions with a probability:
+
+- **On `memory_write`** (one batched call): a note that looks like instructions aimed at an AI agent is not written; a note that looks like current status gets a hint to write it as a handoff; neighbours the note seems to outdate are named so it can be rewritten with `supersedes`.
+- **On `memory_search`**: results the model judges unrelated to the query are dropped; when none remain the answer says memory likely does not cover it.
+
+Both fail open: if the model errors, the write or search goes through with a line saying the check was skipped. `node eval/decision.ts --base-url ... --model ... --api-key-env ...` prints precision and recall per question at several thresholds on a small labelled synthetic set (`eval/decision.json`); calibrate on your own notes before relying on a threshold, since cutoffs differ per model. Relevance filtering can drop a useful note the model misjudges; if search seems to miss things, lower `threshold` or turn the decision model off.
 
 With `autoInject`, each turn's system prompt gets the project Overview (skipped while it has no prose and no notes; the index is cut first when over budget), open handoffs and pinned notes, cut to
 `injectBudgetChars`. Compaction is not touched; because the section is rebuilt every turn it survives it.

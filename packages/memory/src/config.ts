@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { readConfigLayers } from "@rackrot/pi-core/config";
+import { DEFAULT_DECISION, type DecisionConfig, parseDecision } from "@rackrot/pi-core/decision";
 import { type ModelRef, parseRef } from "@rackrot/pi-core/model-call";
 import {
 	DEFAULT_EMBEDDING,
@@ -34,9 +35,15 @@ export interface MemoryConfig {
 	summary: SummaryConfig;
 	embedding: ModelProviderConfig;
 	reranker?: ModelProviderConfig;
+	/** Optional System One checks on writes and searches. Global layer only: it names a remote endpoint that receives note text. */
+	decision: DecisionConfig & {
+		/** Injection blocks a write, so it needs more certainty than advice does. */
+		injectionThreshold: number;
+	};
 }
 
 type Json = Record<string, unknown>;
+const unit = (v: unknown) => (typeof v === "number" && v >= 0 && v <= 1 ? v : undefined);
 const obj = (v: unknown): Json =>
 	v && typeof v === "object" && !Array.isArray(v) ? (v as Json) : {};
 
@@ -106,6 +113,11 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 			model: sum((j) => parseRef(j.model)),
 			minChanges: sum((j) => posInt(j.minChanges)) ?? 3,
 			timeoutSeconds: sum((j) => posInt(j.timeoutSeconds)) ?? 60,
+		},
+		decision: {
+			...DEFAULT_DECISION,
+			...parseDecision(g.decision),
+			injectionThreshold: unit(obj(g.decision).injectionThreshold) ?? 0.7,
 		},
 		embedding: mergeProvider(DEFAULT_EMBEDDING, [
 			...skill.map((j) => j.embedding),

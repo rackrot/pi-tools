@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
-import { type ParsedNote, parseNote } from "./note.ts";
+import { type ParsedNote, parseNote, supersededBy } from "./note.ts";
 import { splitIndex } from "./overview.ts";
 import type { Memory } from "./tools.ts";
 import { agentRel, archiveRel, projectRel, walkMarkdown } from "./vault.ts";
@@ -64,7 +64,7 @@ export function buildInjection(m: Memory): string {
 	}
 
 	const handoffs = notes.filter(
-		(n) => n.path.startsWith(`${mine}Handoffs/`) && n.fm.status === "open",
+		(n) => n.path.startsWith(`${mine}Handoffs/`) && n.fm.status === "open" && !supersededBy(n.fm),
 	);
 	if (handoffs.length)
 		add(
@@ -72,7 +72,9 @@ export function buildInjection(m: Memory): string {
 			left,
 		);
 
-	for (const n of notes.filter((x) => x.fm.pin === true && x.path !== overview?.path))
+	for (const n of notes.filter(
+		(x) => x.fm.pin === true && !supersededBy(x.fm) && x.path !== overview?.path,
+	))
 		add(`## Pinned: ${title(n.path)} (${n.path})\n${n.body.trim()}`, PINNED_CHARS);
 	return parts.join("\n\n");
 }

@@ -12,6 +12,7 @@ Notes live in a git-backed Obsidian vault. Humans edit the same files, so treat 
 
 - Search before you write (`memory_search`); update an existing note instead of adding a near-copy.
 - Read before you update (`memory_read`). A write to a note you have not read, or that a human changed since, is refused.
+- When a new note replaces an outdated one (a reversed decision), pass the old note's path in `supersedes` instead of editing or archiving it: the old note stays as history, ranked lower and not injected. If `memory_write` says a note may replace another, or that it looks like status, follow that hint.
 - To update, call `memory_write` with the note's exact title and scope and the same type; a different title, scope or type creates a new note.
 - One idea per note, titled so it can be found: "Deploy uses blue-green", not "Notes 3".
 - Write when a decision is made or a piece of work is done, not only at the end of the session.

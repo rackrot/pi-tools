@@ -133,6 +133,12 @@ importers:
       '@rackrot/pi-core':
         specifier: workspace:*
         version: link:../core
+      '@receptron/laya':
+        specifier: '*'
+        version: 0.2.0
+      '@typesafe-ai/sdk':
+        specifier: ^0.7.0
+        version: 0.7.0
       typebox:
         specifier: '*'
         version: 1.4.7

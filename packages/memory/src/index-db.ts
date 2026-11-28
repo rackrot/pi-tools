@@ -9,7 +9,7 @@ import {
 	type Reranker,
 	toBlob,
 } from "@rackrot/pi-core/retrieval";
-import { hashText, parseNote } from "./note.ts";
+import { hashText, parseNote, supersededBy } from "./note.ts";
 import { walkMarkdown } from "./vault.ts";
 
 export interface NoteRow {
@@ -17,6 +17,15 @@ export interface NoteRow {
 	path: string;
 	title: string;
 	body: string;
+	/** Title of the note that replaced this one; set by `searchNotes`. */
+	supersededBy?: string;
+}
+
+/** Who replaced the note at this vault-relative path, read from its frontmatter on disk. */
+export function readSupersededBy(root: string, rel: string): string | undefined {
+	try {
+		return supersededBy(parseNote(readFileSync(join(root, rel), "utf8")).fm);
+	} catch {}
 }
 
 /** Candidates taken from each of BM25 and vector search before fusion and scope filtering. */
@@ -232,5 +241,8 @@ export async function searchNotes(
 			errors.push(`reranker: ${(e as Error).message}`);
 		}
 	}
+	// Superseded notes stay findable (history) but never outrank a current note.
+	for (const n of notes) n.supersededBy = readSupersededBy(r.index.root, n.path);
+	notes = [...notes.filter((n) => !n.supersededBy), ...notes.filter((n) => n.supersededBy)];
 	return { notes: notes.slice(0, limit), errors };
 }

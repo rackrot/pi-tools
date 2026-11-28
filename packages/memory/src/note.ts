@@ -49,6 +49,13 @@ export function setField(text: string, key: string, value: string | number): str
 	return `---\n${fm}\n---\n${text.slice(m[0].length)}`;
 }
 
+/** The title a note says replaced it, or undefined while it is current. */
+export function supersededBy(fm: Frontmatter): string | undefined {
+	const v = fm.superseded_by;
+	if (typeof v === "string" && v) return v.replace(/^\[\[|\]\]$/g, "");
+	return fm.status === "superseded" ? "a newer note" : undefined;
+}
+
 export const hashText = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /** A file name from a title: path separators and Obsidian-reserved characters become spaces. */
