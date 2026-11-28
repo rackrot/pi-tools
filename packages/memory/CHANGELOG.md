@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v1.1.0...pi-memory-v1.2.0) (2026-11-28)
+
+
+### Features
+
+* **memory:** background capture worker with config UI fields ([2605435](https://github.com/rackrot/pi-tools/commit/260543502e3e330183925a92a504b9194409c2dc))
+
+
+### Tests
+
+* **memory:** labelled transcripts for the capture prompt ([ca59794](https://github.com/rackrot/pi-tools/commit/ca5979402f4189c0697627fd2b96b3451555e4ea))
+
 ## [1.1.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v1.0.2...pi-memory-v1.1.0) (2026-11-28)
 
 
