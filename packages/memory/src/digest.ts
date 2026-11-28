@@ -19,7 +19,8 @@ export const DIGEST_SYSTEM = [
 	"Reply with the digest body only: no frontmatter, no code fence, no title.",
 ].join("\n");
 
-interface Entry {
+export interface Entry {
+	id?: string;
 	type: string;
 	message?: { role?: string; content?: unknown };
 }

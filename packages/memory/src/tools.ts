@@ -47,6 +47,8 @@ export interface Memory {
 	sync: GitSync;
 	/** Content hash of each note as this session last read or wrote it. */
 	hashes: Map<string, string>;
+	/** Background capture state: finished agent runs since the last run, how far the transcript was read. */
+	capture: { turns: number; cursor?: string; running?: Promise<unknown> };
 	embedder?: Embedder;
 	reranker?: Reranker;
 	decider?: Decider;
@@ -78,6 +80,7 @@ export async function createMemory(
 			push: cfg.push === "session",
 		}),
 		hashes: new Map(),
+		capture: { turns: 0 },
 		embedder: createEmbedder(cfg.embedding, loadTransformers),
 		reranker: cfg.reranker && createReranker(cfg.reranker, loadTransformers),
 		decider: createDecider(cfg.decision, {
@@ -192,6 +195,10 @@ export interface WriteParams {
 	links?: string[];
 	/** Vault-relative paths of agent notes this one replaces; each is marked superseded. */
 	supersedes?: string[];
+	/** Frontmatter `source`; default "agent". */
+	source?: string;
+	/** Write to the project's Inbox/ instead of the type's folder, for review. */
+	inbox?: boolean;
 }
 
 const label = (m: Memory, scope: Scope) => (scope === "project" ? m.project.slug : "global");
@@ -224,7 +231,11 @@ export function noteTarget(m: Memory, p: WriteParams) {
 	const dir = p.scope === "project" ? projectRel(m.cfg, m.project.slug) : agentRel(m.cfg);
 	return {
 		name,
-		rel: posix.join(dir, p.scope === "project" ? (SUBFOLDER[p.type] ?? "") : "", `${name}.md`),
+		rel: posix.join(
+			dir,
+			p.scope === "project" ? (p.inbox ? "Inbox" : (SUBFOLDER[p.type] ?? "")) : "",
+			`${name}.md`,
+		),
 	};
 }
 
@@ -241,7 +252,12 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 		);
 
 	const now = new Date().toISOString();
-	let fm: Record<string, unknown> = { type: p.type, created: now, updated: now, source: "agent" };
+	let fm: Record<string, unknown> = {
+		type: p.type,
+		created: now,
+		updated: now,
+		source: p.source ?? "agent",
+	};
 	if (existsSync(abs)) {
 		const disk = readFileSync(abs, "utf8");
 		const seen = m.hashes.get(rel);

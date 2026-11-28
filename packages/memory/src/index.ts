@@ -8,8 +8,9 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { configPath } from "@rackrot/pi-core/config";
 import { registerConfigSection } from "@rackrot/pi-core/config-ui";
-import { callModel } from "@rackrot/pi-core/model-call";
+import { callModel, type ModelRef } from "@rackrot/pi-core/model-call";
 import { missingModels } from "@rackrot/pi-core/retrieval";
+import { captureNotes } from "./capture.ts";
 import { loadConfig } from "./config.ts";
 import { digestSession } from "./digest.ts";
 import { isRepoRoot } from "./git.ts";
@@ -112,6 +113,142 @@ export default function (pi: ExtensionAPI) {
 				description: "Default 60",
 				kind: "number",
 			},
+			{
+				path: ["memory", "capture", "enabled"],
+				label: "Capture worker",
+				description:
+					"Write notes from the live session in the background every few turns, before compaction and at session end (needs a model; default true)",
+				kind: "boolean",
+			},
+			{
+				path: ["memory", "capture", "model"],
+				label: "Capture model",
+				description:
+					"provider/model for capture. Unset uses the summary model; with neither, capture is skipped",
+				kind: "text",
+			},
+			{
+				path: ["memory", "capture", "everyTurns"],
+				label: "Capture every N turns",
+				description: "Finished agent runs (one per user message) between capture runs (default 10)",
+				kind: "number",
+			},
+			{
+				path: ["memory", "capture", "maxNotes"],
+				label: "Capture max notes",
+				description: "Notes written per run, at most (default 3)",
+				kind: "number",
+			},
+			{
+				path: ["memory", "capture", "mode"],
+				label: "Capture mode",
+				description:
+					"auto writes notes; stage puts them in the project Inbox/ for review (default auto)",
+				kind: "enum",
+				values: ['"auto"', '"stage"'],
+			},
+			{
+				path: ["memory", "capture", "timeoutSeconds"],
+				label: "Capture timeout (seconds)",
+				description: "Default 60",
+				kind: "number",
+			},
+			{
+				path: ["memory", "embedding", "provider"],
+				label: "Embedding provider",
+				description:
+					"onnx runs locally, http calls an OpenAI/Cohere-style endpoint, none turns it off. Falls back to skillIndex.embedding",
+				kind: "enum",
+				values: ['"onnx"', '"http"', '"none"'],
+			},
+			{
+				path: ["memory", "embedding", "model"],
+				label: "Embedding model",
+				description: "Model id",
+				kind: "text",
+			},
+			{
+				path: ["memory", "embedding", "baseUrl"],
+				label: "Embedding base URL",
+				description: "Required for http",
+				kind: "text",
+			},
+			{
+				path: ["memory", "embedding", "apiKeyEnv"],
+				label: "Embedding API key variable",
+				description: "Name of the environment variable holding the key; never the key itself",
+				kind: "text",
+			},
+			{
+				path: ["memory", "reranker", "provider"],
+				label: "Reranker provider",
+				description:
+					"onnx runs locally, http calls an OpenAI/Cohere-style endpoint, none turns it off. Falls back to skillIndex.reranker",
+				kind: "enum",
+				values: ['"onnx"', '"http"', '"none"'],
+			},
+			{
+				path: ["memory", "reranker", "model"],
+				label: "Reranker model",
+				description: "Model id",
+				kind: "text",
+			},
+			{
+				path: ["memory", "reranker", "baseUrl"],
+				label: "Reranker base URL",
+				description: "Required for http",
+				kind: "text",
+			},
+			{
+				path: ["memory", "reranker", "apiKeyEnv"],
+				label: "Reranker API key variable",
+				description: "Name of the environment variable holding the key; never the key itself",
+				kind: "text",
+			},
+			{
+				path: ["memory", "decision", "enabled"],
+				label: "Decision model",
+				description:
+					"System One checks on memory_write and memory_search (default false). Global config only",
+				kind: "boolean",
+			},
+			{
+				path: ["memory", "decision", "provider"],
+				label: "Decision provider",
+				description: "typesafe: any /v1/systemone endpoint; laya: local ONNX",
+				kind: "enum",
+				values: ['"typesafe"', '"laya"'],
+			},
+			{
+				path: ["memory", "decision", "baseUrl"],
+				label: "Decision base URL",
+				description: "Endpoint serving /v1/systemone; unset uses TypeSafe",
+				kind: "text",
+			},
+			{
+				path: ["memory", "decision", "model"],
+				label: "Decision model id",
+				description: "Default jev-latest",
+				kind: "text",
+			},
+			{
+				path: ["memory", "decision", "apiKeyEnv"],
+				label: "Decision API key variable",
+				description: "Name of the environment variable holding the key",
+				kind: "text",
+			},
+			{
+				path: ["memory", "decision", "threshold"],
+				label: "Decision threshold",
+				description: "Probability at which a yes is acted on, 0 to 1 (default 0.5)",
+				kind: "number",
+			},
+			{
+				path: ["memory", "decision", "injectionThreshold"],
+				label: "Injection threshold",
+				description: "Probability at which a write is refused as injection, 0 to 1 (default 0.7)",
+				kind: "number",
+			},
 		],
 		example: {
 			memory: {
@@ -123,13 +260,21 @@ export default function (pi: ExtensionAPI) {
 				push: "session",
 				injectBudgetChars: 12000,
 				summary: { model: "anthropic/claude-haiku-5-5", minChanges: 3, timeoutSeconds: 60 },
+				capture: { enabled: true, everyTurns: 10, maxNotes: 3, mode: "auto" },
+				decision: {
+					enabled: false,
+					provider: "typesafe",
+					model: "jev-latest",
+					threshold: 0.5,
+					injectionThreshold: 0.7,
+				},
 				embedding: { provider: "onnx", model: "Xenova/bge-small-en-v1.5" },
 			},
 		},
 		summary: (ctx) => {
 			const cfg = loadConfig(ctx.cwd);
 			return cfg.root
-				? `root ${cfg.root}; agent folder ${cfg.agentDir}; push ${cfg.push}; embedding ${cfg.embedding.provider}`
+				? `root ${cfg.root}; agent folder ${cfg.agentDir}; push ${cfg.push}; embedding ${cfg.embedding.provider}; capture ${cfg.capture.enabled ? `${cfg.capture.mode} every ${cfg.capture.everyTurns} turns` : "off"}; decision ${cfg.decision.enabled ? cfg.decision.provider : "off"}`
 				: "memory.root is not set";
 		},
 	});
@@ -265,6 +410,10 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	// The cache is broken by compaction anyway, so this is the time to pick up changed notes.
+	pi.on("session_before_compact", async (event, ctx) => {
+		const m = await memory?.catch(() => undefined);
+		if (m) void capture(m, ctx, event.branchEntries);
+	});
 	pi.on("session_compact", async () => {
 		const m = await memory?.catch(() => undefined);
 		if (m) resetInjection(m);
@@ -279,14 +428,14 @@ export default function (pi: ExtensionAPI) {
 		if (reason) return { block: true, reason };
 	});
 
-	/** Runs a summary-model job (Overview prose or session digest) once; never throws. */
-	const withSummaryModel = async (
-		m: Memory,
+	/** Runs a one-shot model job once; never throws. `model` is unset when nothing is configured. */
+	const withModel = async (
 		ctx: ExtensionContext,
+		model: ModelRef | undefined,
+		timeoutSeconds: number,
 		job: (call: Summarize) => Promise<string>,
 	) => {
-		const { model, timeoutSeconds } = m.cfg.summary;
-		if (!model) return "memory.summary.model is not set";
+		if (!model) return "no model is configured";
 		try {
 			return await job((system, prompt) =>
 				callModel(ctx, model, { system, prompt, maxTokens: 2000, timeoutSeconds }).then(
@@ -297,8 +446,43 @@ export default function (pi: ExtensionAPI) {
 			return `summary failed: ${(e as Error).message}`;
 		}
 	};
+	const withSummaryModel = (
+		m: Memory,
+		ctx: ExtensionContext,
+		job: (call: Summarize) => Promise<string>,
+	) => withModel(ctx, m.cfg.summary.model, m.cfg.summary.timeoutSeconds, job);
 	const summarize = (m: Memory, ctx: ExtensionContext, force: boolean) =>
 		withSummaryModel(m, ctx, (call) => summarizeProject(m, call, { force }));
+
+	/** One capture run over `entries`, at most one in flight; never throws. */
+	const capture = (
+		m: Memory,
+		ctx: ExtensionContext,
+		entries: ReturnType<ExtensionContext["sessionManager"]["getBranch"]>,
+	) => {
+		const { capture: cfg, summary } = m.cfg;
+		if (!cfg.enabled || m.capture.running) return m.capture.running;
+		const run = withModel(ctx, cfg.model ?? summary.model, cfg.timeoutSeconds, (call) =>
+			captureNotes(m, call, entries),
+		).then((result) => {
+			if (result.startsWith("captured")) {
+				try {
+					ctx.ui.notify(`memory: ${result}`, "info");
+				} catch {}
+			}
+		});
+		m.capture.running = run.finally(() => {
+			m.capture.running = undefined;
+		});
+		return m.capture.running;
+	};
+
+	pi.on("agent_end", async (_event, ctx) => {
+		const m = await memory?.catch(() => undefined);
+		if (!m?.cfg.capture.enabled || ++m.capture.turns < m.cfg.capture.everyTurns) return;
+		m.capture.turns = 0;
+		void capture(m, ctx, ctx.sessionManager.getBranch());
+	});
 
 	pi.registerCommand("memory-summarize", {
 		description:
@@ -314,6 +498,8 @@ export default function (pi: ExtensionAPI) {
 		memory = undefined;
 		if (!m) return;
 		const work = (async () => {
+			// A final capture over what the last run did not see, before the summary reads the notes.
+			await capture(m, ctx, ctx.sessionManager.getBranch());
 			if (m.cfg.summary.enabled && m.cfg.summary.model) {
 				const result = await summarize(m, ctx, false);
 				if (/^(summary failed|rejected)/.test(result)) notify(`memory: ${result}`, "warning");

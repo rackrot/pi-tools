@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Decider } from "@rackrot/pi-core/decision";
+import { captureNotes } from "../src/capture.ts";
 import { loadConfig } from "../src/config.ts";
 import { checkWrite, filterRelevant } from "../src/decide.ts";
 import { digestSession } from "../src/digest.ts";
@@ -477,4 +478,52 @@ test("the injected section stays identical across writes until reset, so the pro
 	assert.equal(injectionFor(m), first);
 	resetInjection(m);
 	assert.match(injectionFor(m), /Pinned two/);
+});
+
+test("capture writes proposed notes through the write guards, supersedes, stages on request, and resumes after its cursor", async () => {
+	const { m, root } = await setup();
+	const msg = (id: string, role: string, text: string) => ({
+		id,
+		type: "message",
+		message: { role, content: text },
+	});
+	const entries = [msg("1", "user", "use pnpm not npm"), msg("2", "assistant", "ok")];
+	const project = `Agent/Projects/${m.project.slug}`;
+	memoryWrite(m, note({ title: "Use npm", scope: "project", body: "Package manager is npm." }));
+	const reply = JSON.stringify({
+		notes: [
+			{
+				title: "Use pnpm",
+				type: "decision",
+				body: "pnpm replaces npm: faster installs.",
+				supersedes: `${project}/Decisions/Use npm.md`,
+			},
+			{ title: "Leaky", type: "fact", body: "key AKIAIOSFODNN7EXAMPLE" },
+			{ title: "Bad kind", type: "status", body: "doing x" },
+		],
+	});
+	let prompt = "";
+	const call = async (_s: string, p: string) => {
+		prompt = p;
+		return `Here you go:\n${reply}`;
+	};
+
+	assert.match(await captureNotes(m, call, entries), /captured 1 note\(s\): Use pnpm/);
+	assert.ok(prompt.includes("Use npm"));
+	assert.match(readFileSync(join(root, project, "Decisions", "Use npm.md"), "utf8"), /superseded/);
+	assert.match(
+		readFileSync(join(root, project, "Decisions", "Use pnpm.md"), "utf8"),
+		/source: session/,
+	);
+
+	// Nothing new since the cursor: no model call at all.
+	assert.equal(await captureNotes(m, call, entries), "no capture: nothing new");
+
+	m.cfg.capture.mode = "stage";
+	const more = [...entries, msg("3", "user", "and never use yarn")];
+	const staged = JSON.stringify({
+		notes: [{ title: "No yarn", type: "rule", body: "Never use yarn." }],
+	});
+	assert.match(await captureNotes(m, async () => staged, more), /to Inbox\/: No yarn/);
+	assert.ok(existsSync(join(root, project, "Inbox", "No yarn.md")));
 });

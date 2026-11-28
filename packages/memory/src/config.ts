@@ -19,6 +19,19 @@ export interface SummaryConfig {
 	timeoutSeconds: number;
 }
 
+export interface CaptureConfig {
+	enabled: boolean;
+	/** Falls back to `summary.model`; with neither, capture is skipped (never the session model). */
+	model?: ModelRef;
+	/** Run after this many finished agent runs (one per user message). */
+	everyTurns: number;
+	/** Notes written per run, at most. */
+	maxNotes: number;
+	/** `auto` writes notes; `stage` writes them to the project's Inbox/ for review. */
+	mode: "auto" | "stage";
+	timeoutSeconds: number;
+}
+
 export interface MemoryConfig {
 	/** Git repo / Obsidian vault root. Read from the global layer only. */
 	root?: string;
@@ -33,6 +46,7 @@ export interface MemoryConfig {
 	push: "session" | "never";
 	injectBudgetChars: number;
 	summary: SummaryConfig;
+	capture: CaptureConfig;
 	embedding: ModelProviderConfig;
 	reranker?: ModelProviderConfig;
 	/** Optional System One checks on writes and searches. Global layer only: it names a remote endpoint that receives note text. */
@@ -96,6 +110,8 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 	);
 	const sums = both.map((j) => obj(j.summary));
 	const sum = <T>(f: (j: Json) => T | undefined) => sums.map(f).reduce((a, b) => b ?? a);
+	const caps = both.map((j) => obj(j.capture));
+	const cap = <T>(f: (j: Json) => T | undefined) => caps.map(f).reduce((a, b) => b ?? a);
 	const posInt = (v: unknown) =>
 		Number.isInteger(v) && (v as number) > 0 ? (v as number) : undefined;
 	return {
@@ -118,6 +134,14 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 			...DEFAULT_DECISION,
 			...parseDecision(g.decision),
 			injectionThreshold: unit(obj(g.decision).injectionThreshold) ?? 0.7,
+		},
+		capture: {
+			enabled: cap((j) => (typeof j.enabled === "boolean" ? j.enabled : undefined)) ?? true,
+			model: cap((j) => parseRef(j.model)) ?? sum((j) => parseRef(j.model)),
+			everyTurns: cap((j) => posInt(j.everyTurns)) ?? 10,
+			maxNotes: cap((j) => posInt(j.maxNotes)) ?? 3,
+			mode: cap((j) => (j.mode === "auto" || j.mode === "stage" ? j.mode : undefined)) ?? "auto",
+			timeoutSeconds: cap((j) => posInt(j.timeoutSeconds)) ?? 60,
 		},
 		embedding: mergeProvider(DEFAULT_EMBEDDING, [
 			...skill.map((j) => j.embedding),
