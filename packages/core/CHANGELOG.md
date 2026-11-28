@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.5.0...pi-core-v0.6.0) (2026-11-28)
+
+
+### Features
+
+* **core:** add shared System One decision client ([8e3660c](https://github.com/rackrot/pi-tools/commit/8e3660c8bd08f18a7615275ca9a482a284afb970))
+
 ## [0.5.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.4.1...pi-core-v0.5.0) (2026-11-28)
 
 
