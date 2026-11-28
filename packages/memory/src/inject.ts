@@ -12,7 +12,7 @@ const PINNED_CHARS = 1500;
 
 const title = (path: string) => posix.basename(path, ".md");
 
-/** Parsed notes by absolute path, reused while the file's mtime is unchanged: the injection is rebuilt every turn. */
+/** Parsed notes by absolute path, reused while the file's mtime is unchanged. */
 const parsed = new Map<string, { mtime: number; note: ParsedNote }>();
 
 function readNote(abs: string): ParsedNote {
@@ -25,8 +25,19 @@ function readNote(abs: string): ParsedNote {
 }
 
 /**
+ * The section for this turn. Built once and then reused: a section that changes mid-session
+ * (every project write rewrites the Overview index) changes the system prompt hash, which
+ * Magic Context and provider prompt caches treat as a cache break. Rebuild with `resetInjection`
+ * when the cache is broken anyway (compaction) or the session changes.
+ */
+export const injectionFor = (m: Memory) => (m.injection ??= buildInjection(m));
+export const resetInjection = (m: Memory) => {
+	m.injection = undefined;
+};
+
+/**
  * The text added to the system prompt: a tool hint, the project Overview, open handoffs and
- * pinned notes, cut to `injectBudgetChars`. Rebuilt every turn, so it survives compaction.
+ * pinned notes, cut to `injectBudgetChars`. Survives compaction because it is returned every turn.
  */
 export function buildInjection(m: Memory): string {
 	const { cfg } = m;

@@ -146,7 +146,7 @@ At session end the same model that refreshes the Overview (`memory.summary.model
 Both fail open: if the model errors, the write or search goes through with a line saying the check was skipped. `node eval/decision.ts --base-url ... --model ... --api-key-env ...` prints precision and recall per question at several thresholds on a small labelled synthetic set (`eval/decision.json`); calibrate on your own notes before relying on a threshold, since cutoffs differ per model. Relevance filtering can drop a useful note the model misjudges; if search seems to miss things, lower `threshold` or turn the decision model off.
 
 With `autoInject`, each turn's system prompt gets the project Overview (skipped while it has no prose and no notes; the index is cut first when over budget), open handoffs and pinned notes, cut to
-`injectBudgetChars`. Compaction is not touched; because the section is rebuilt every turn it survives it.
+`injectBudgetChars`. The section is built on the first turn and returned unchanged until the next compaction, so notes written or edited mid-session (including in Obsidian) show up after compaction or in the next session. A section that changed every write would change the system prompt each time and break prompt caching and Magic Context's cache-aware deferral. It sits under its own `memory` section key, so it does not collide with Magic Context's `magic_context` one, and `memory_*` tools do not overlap its `ctx_*` tools (its own `ctx_memory` store is separate from this vault).
 
 ## Git
 

@@ -16,7 +16,7 @@ import { loadConfig } from "../src/config.ts";
 import { checkWrite, filterRelevant } from "../src/decide.ts";
 import { digestSession } from "../src/digest.ts";
 import { GitSync } from "../src/git.ts";
-import { buildInjection } from "../src/inject.ts";
+import { buildInjection, injectionFor, resetInjection } from "../src/inject.ts";
 import { findSecret } from "../src/note.ts";
 import { INDEX_END, INDEX_START } from "../src/overview.ts";
 import { summarizeProject } from "../src/summary.ts";
@@ -467,4 +467,14 @@ test("session digest is written as a log note from prose only, and refused when 
 		entries,
 	});
 	assert.match(leak, /^rejected/);
+});
+
+test("the injected section stays identical across writes until reset, so the prompt hash is stable", async () => {
+	const { m } = await setup();
+	memoryWrite(m, note({ title: "Pinned one", body: "First fact.", pin: true }));
+	const first = injectionFor(m);
+	memoryWrite(m, note({ title: "Pinned two", body: "Second fact, different.", pin: true }));
+	assert.equal(injectionFor(m), first);
+	resetInjection(m);
+	assert.match(injectionFor(m), /Pinned two/);
 });
