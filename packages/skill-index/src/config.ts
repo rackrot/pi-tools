@@ -1,4 +1,5 @@
 import { configPath, editConfig, readConfig } from "@rackrot/pi-core/config";
+import { DEFAULT_DECISION, type DecisionConfig, parseDecision } from "@rackrot/pi-core/decision";
 import {
 	DEFAULT_EMBEDDING,
 	DEFAULT_RERANKER,
@@ -18,26 +19,6 @@ export type Mode = (typeof MODES)[number];
 export const SETTINGS_KEY = "skillIndex";
 export const DEFAULT_MODE: Mode = "title";
 export const DEFAULT_LIMIT = 5;
-export const DEFAULT_DECISION: DecisionConfig = {
-	enabled: false,
-	provider: "typesafe",
-	model: "jev-latest",
-	threshold: 0.5,
-};
-
-/**
- * Optional relevance filter: a System One model answers one yes/no (noul) question per candidate.
- * `typesafe` calls any endpoint that serves `/v1/systemone`; `laya` runs @receptron/laya locally.
- */
-export interface DecisionConfig {
-	enabled: boolean;
-	provider: "typesafe" | "laya";
-	baseUrl?: string;
-	model: string;
-	apiKeyEnv?: string;
-	/** Candidates whose noul probability is below this are dropped. */
-	threshold: number;
-}
 
 export interface Config {
 	default: Mode;
@@ -86,11 +67,12 @@ export function parseLayer(raw: unknown): LayerConfig {
 	for (const [k, providers] of [
 		["embedding", ["onnx", "http", "none"]],
 		["reranker", ["onnx", "http", "none"]],
-		["decision", ["typesafe", "laya"]],
 	] as const) {
 		const block = parseProvider(r[k], providers);
 		if (Object.keys(block).length) out[k] = block as never;
 	}
+	const decision = parseDecision(r.decision);
+	if (Object.keys(decision).length) out.decision = decision;
 	if (isMode(r.default)) out.default = r.default;
 	if (typeof r.limit === "number" && Number.isInteger(r.limit) && r.limit >= 1) out.limit = r.limit;
 	if (r.skills && typeof r.skills === "object" && !Array.isArray(r.skills)) {
