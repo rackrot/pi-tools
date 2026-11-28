@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.3](https://github.com/rackrot/pi-tools/compare/pi-skill-index-v0.3.2...pi-skill-index-v0.3.3) (2026-11-28)
+
+
+### Code Refactoring
+
+* **skill-index:** use the shared decision client from pi-core ([728d8ff](https://github.com/rackrot/pi-tools/commit/728d8ff8a7fd6d5ac2102e1701d7aa7675a895c8))
+
 ## [0.3.2](https://github.com/rackrot/pi-tools/compare/pi-skill-index-v0.3.1...pi-skill-index-v0.3.2) (2026-11-28)
 
 
