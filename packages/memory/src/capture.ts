@@ -28,6 +28,9 @@ interface Proposal {
 	supersedes?: string;
 }
 
+export const capturePrompt = (existing: string[], transcript: string) =>
+	`Existing notes:\n${existing.join("\n") || "(none)"}\n\nTranscript:\n\n${transcript}`;
+
 /** The notes in a reply, or none when it is not the requested JSON. Invalid entries are dropped. */
 export function parseProposals(reply: string, max: number): Proposal[] {
 	const start = reply.indexOf("{");
@@ -90,10 +93,7 @@ export async function captureNotes(
 	const { text, userMessages } = transcriptOf(fresh);
 	if (!userMessages) return "no capture: nothing new";
 
-	const reply = await call(
-		CAPTURE_SYSTEM(cfg.maxNotes),
-		`Existing notes:\n${existingNotes(m).join("\n") || "(none)"}\n\nTranscript:\n\n${text}`,
-	);
+	const reply = await call(CAPTURE_SYSTEM(cfg.maxNotes), capturePrompt(existingNotes(m), text));
 	m.capture.cursor = last;
 
 	const written: string[] = [];
