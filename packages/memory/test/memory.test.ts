@@ -12,13 +12,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Decider } from "@rackrot/pi-core/decision";
+import { writeAtomic } from "../src/atomic.ts";
 import { captureNotes } from "../src/capture.ts";
 import { loadConfig } from "../src/config.ts";
 import { checkWrite, filterRelevant } from "../src/decide.ts";
 import { digestSession } from "../src/digest.ts";
 import { GitSync } from "../src/git.ts";
 import { buildInjection, injectionFor, resetInjection } from "../src/inject.ts";
-import { findSecret } from "../src/note.ts";
+import { findSecret, hashText } from "../src/note.ts";
 import { INDEX_END, INDEX_START } from "../src/overview.ts";
 import { summarizeProject } from "../src/summary.ts";
 import {
@@ -526,4 +527,54 @@ test("capture writes proposed notes through the write guards, supersedes, stages
 	});
 	assert.match(await captureNotes(m, async () => staged, more), /to Inbox\/: No yarn/);
 	assert.ok(existsSync(join(root, project, "Inbox", "No yarn.md")));
+});
+
+test("two sessions on one vault: both commit their own notes, the index lists both, duplicates are seen across sessions", async () => {
+	const { m: a, root, base } = await setup();
+	const agentDir = join(base, "agent");
+	const b = await createMemory(a.cfg, base, { agentDir, notify: () => {} });
+	const p = (over: Partial<WriteParams>) => note({ scope: "project", ...over });
+
+	memoryWrite(
+		a,
+		p({ title: "Alpha", type: "fact", body: "Alpha is deployed with a blue green switch." }),
+	);
+	memoryWrite(b, p({ title: "Beta", type: "fact", body: "Beta uses SQS for its job queue." }));
+	// b never searched, yet its duplicate check must see a's note.
+	assert.throws(
+		() =>
+			memoryWrite(
+				b,
+				p({
+					title: "Alpha again",
+					type: "fact",
+					body: "Alpha is deployed with a blue green switch.",
+				}),
+			),
+		/near-duplicate/,
+	);
+
+	await Promise.all([a.sync.commit(), b.sync.commit()]);
+	assert.equal(a.sync.disabled, undefined);
+	assert.equal(b.sync.disabled, undefined);
+	assert.equal(sh(root, "status", "--porcelain", "--", "Agent").trim(), "");
+	const committed = sh(root, "log", "--name-only", "--format=").split("\n");
+	assert.ok(
+		committed.some((f) => f.endsWith("Alpha.md")) && committed.some((f) => f.endsWith("Beta.md")),
+	);
+	const overview = readFileSync(
+		join(root, "Agent", "Projects", a.project.slug, "Overview.md"),
+		"utf8",
+	);
+	assert.match(overview, /\[\[Alpha\]\]/);
+	assert.match(overview, /\[\[Beta\]\]/);
+});
+
+test("writeAtomic refuses to create over an existing note or update one that changed", () => {
+	const file = join(tmp(), "n.md");
+	writeAtomic(file, "one", null);
+	assert.throws(() => writeAtomic(file, "two", null), /^Error: exists/);
+	assert.throws(() => writeAtomic(file, "two", hashText("not the content")), /^Error: changed/);
+	writeAtomic(file, "two", hashText("one"));
+	assert.equal(readFileSync(file, "utf8"), "two");
 });

@@ -85,7 +85,7 @@ export class VaultIndex {
 		const files = walkMarkdown(this.root);
 		const seen = new Set(files);
 		// One transaction: a first index of a large vault is one write instead of one per note.
-		this.#db.exec("BEGIN");
+		this.#db.exec("BEGIN IMMEDIATE");
 		try {
 			for (const f of files) this.indexFile(f);
 			for (const r of this.#db.prepare("SELECT path FROM notes").all() as { path: string }[])

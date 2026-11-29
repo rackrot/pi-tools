@@ -101,6 +101,9 @@ let journals = 0;
  * Cross-process lock at `<git dir>/pi-memory.lock` (created with O_EXCL). The holder touches it
  * every 30 seconds; a lock untouched for 2 minutes belonged to a dead process and is taken over.
  */
+/** Another process holds the lock past our wait: not a git failure, the run is just skipped. */
+class LockBusy extends Error {}
+
 async function withLock<T>(root: string, fn: () => Promise<T>): Promise<T> {
 	const path = join(gitDir(root), "pi-memory.lock");
 	const deadline = Date.now() + 30_000;
@@ -116,7 +119,7 @@ async function withLock<T>(root: string, fn: () => Promise<T>): Promise<T> {
 					continue;
 				}
 			} catch {}
-			if (Date.now() > deadline) throw new Error("memory git lock is held by another process");
+			if (Date.now() > deadline) throw new LockBusy("memory git lock is held by another process");
 			await sleep(200);
 		}
 	}
@@ -137,6 +140,8 @@ export interface SyncOptions {
 	notify: (message: string, level: "info" | "warning" | "error") => void;
 	commitIntervalMinutes: number;
 	push: boolean;
+	/** Runs under the git lock just before a commit that has dirty paths; may call `mark`. */
+	beforeCommit?: () => void;
 }
 
 /**
@@ -228,6 +233,8 @@ export class GitSync {
 	/** Final commit, pull and push (when configured); stops the timer. */
 	async finalize(): Promise<void> {
 		clearInterval(this.#timer);
+		// Commit other live sessions' finished notes too, so the pull has little uncommitted to stash.
+		if (this.repo) this.#adopt();
 		await this.commit();
 		await this.pull();
 		if (this.opts.push) await this.push();
@@ -237,6 +244,7 @@ export class GitSync {
 	async syncNow(): Promise<string> {
 		if (!this.repo) return "Vault is not a git repo; nothing to sync.";
 		if (this.disabled) return `Git sync is disabled for this session: ${this.disabled}`;
+		this.#adopt();
 		await this.commit();
 		await this.pull();
 		await this.push();
@@ -256,7 +264,8 @@ export class GitSync {
 			try {
 				return await withLock(this.root, fn);
 			} catch (e) {
-				this.#fail(e);
+				// A busy lock is another agent mid-sync: skip this run, the next commit or session picks the paths up.
+				if (!(e instanceof LockBusy)) this.#fail(e);
 				return fallback;
 			}
 		});
@@ -270,6 +279,7 @@ export class GitSync {
 	}
 
 	async #commit() {
+		if (this.dirty.size) this.opts.beforeCommit?.();
 		const byLabel = new Map<string, string[]>();
 		for (const [path, label] of this.dirty)
 			byLabel.set(label, [...(byLabel.get(label) ?? []), path]);

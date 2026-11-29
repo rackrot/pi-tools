@@ -1,5 +1,6 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
+import { writeAtomic } from "./atomic.ts";
 import { findSecret, hashText, parseNote, setField } from "./note.ts";
 import { INDEX_END, INDEX_START, splitIndex, summary } from "./overview.ts";
 import type { Memory } from "./tools.ts";
@@ -97,7 +98,7 @@ export async function summarizeProject(
 	next = setField(next, "summarized", stamp);
 	next = setField(next, "updated", stamp);
 	next = setField(next, "source", "agent");
-	writeFileSync(abs, next);
+	writeAtomic(abs, next, hashText(start));
 	m.hashes.set(rel, hashText(next));
 	m.index.indexFile(rel);
 	m.sync.mark(rel, m.project.slug, false, true);

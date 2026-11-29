@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join, posix } from "node:path";
+import { writeAtomic } from "./atomic.ts";
 import { findSecret, hashText, serializeNote } from "./note.ts";
 import { refreshIndex } from "./overview.ts";
 import type { Summarize } from "./summary.ts";
@@ -85,7 +86,7 @@ export async function digestSession(
 		`# Session ${day}\n\n${out}`,
 	);
 	mkdirSync(join(m.cfg.root, posix.dirname(rel)), { recursive: true });
-	writeFileSync(join(m.cfg.root, rel), body);
+	writeAtomic(join(m.cfg.root, rel), body, null);
 	m.hashes.set(rel, hashText(body));
 	m.index.indexFile(rel);
 	m.sync.mark(rel, m.project.slug);

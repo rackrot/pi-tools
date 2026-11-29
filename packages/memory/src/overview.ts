@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
+import { writeAtomic } from "./atomic.ts";
 import { hashText, parseNote, setField } from "./note.ts";
 import type { Memory } from "./tools.ts";
 import { projectRel, walkMarkdown } from "./vault.ts";
@@ -70,9 +71,10 @@ function buildIndex(m: Memory): string {
 /**
  * Rebuilds the marked note index in the project's Overview.md, leaving everything outside the
  * markers alone, and counts the write in frontmatter `summary-changes` (reset by the summary
- * worker). Called after every project write/archive.
+ * worker). Called after every project write/archive, and without counting (`count` false) just
+ * before each commit, so concurrent sessions leave the committed index matching the files.
  */
-export function refreshIndex(m: Memory) {
+export function refreshIndex(m: Memory, count = true) {
 	const rel = posix.join(projectRel(m.cfg, m.project.slug), "Overview.md");
 	const abs = join(m.cfg.root, rel);
 	if (!existsSync(abs)) return;
@@ -82,8 +84,9 @@ export function refreshIndex(m: Memory) {
 		? old.replace(BLOCK, () => block)
 		: `${old.trimEnd()}\n\n${block}\n`;
 	const changes = Number(parseNote(old).fm["summary-changes"]) || 0;
-	const next = setField(withBlock, "summary-changes", changes + 1);
-	writeFileSync(abs, next);
+	const next = count ? setField(withBlock, "summary-changes", changes + 1) : withBlock;
+	if (next === old) return;
+	writeAtomic(abs, next);
 	// Keep the stale-write guard quiet for our own edit, but never mask a human's: only follow
 	// the ledger when it matched the file we just replaced.
 	if (m.hashes.get(rel) === hashText(old)) m.hashes.set(rel, hashText(next));

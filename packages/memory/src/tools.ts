@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { createDecider, type Decider } from "@rackrot/pi-core/decision";
@@ -10,6 +10,7 @@ import {
 	type Reranker,
 } from "@rackrot/pi-core/retrieval";
 import { Type } from "typebox";
+import { writeAtomic } from "./atomic.ts";
 import { checkWrite, filterRelevant } from "./decide.ts";
 import { GitSync, type SyncOptions } from "./git.ts";
 import { embedPending, searchNotes, VaultIndex } from "./index-db.ts";
@@ -60,9 +61,9 @@ export interface Memory {
 	embedding?: Promise<void>;
 }
 
-/** The ONNX runtime is this package's dependency, not pi-core's; it is imported on first use. */
 /** @receptron/laya is an optional peer; the specifier is a variable so it is not resolved up front. */
 const layaSpec = "@receptron/laya";
+/** The ONNX runtime is this package's dependency, not pi-core's; it is imported on first use. */
 const loadTransformers = () => import("@huggingface/transformers");
 
 export async function createMemory(
@@ -70,7 +71,8 @@ export async function createMemory(
 	cwd: string,
 	opts: { agentDir: string; notify: SyncOptions["notify"] },
 ): Promise<Memory> {
-	return {
+	let self: Memory | undefined;
+	const m: Memory = {
 		cfg,
 		project: await resolveProject(cfg, cwd),
 		index: new VaultIndex(join(opts.agentDir, "rackrot", "memory", "index.db"), cfg.root),
@@ -78,6 +80,12 @@ export async function createMemory(
 			notify: opts.notify,
 			commitIntervalMinutes: cfg.commitIntervalMinutes,
 			push: cfg.push === "session",
+			// Under the git lock: another session's writes are on disk now, so the committed index is current.
+			beforeCommit: () => {
+				try {
+					if (self) refreshIndex(self, false);
+				} catch {} // a stale index must not disable git sync
+			},
 		}),
 		hashes: new Map(),
 		capture: { turns: 0 },
@@ -88,6 +96,8 @@ export async function createMemory(
 			laya: () => import(layaSpec),
 		}),
 	};
+	self = m;
+	return m;
 }
 
 /** Embeds new or changed notes in the background; search is BM25-only for them until done. */
@@ -217,7 +227,11 @@ function ensureOverview(m: Memory) {
 	};
 	mkdirSync(join(m.cfg.root, dirname(rel)), { recursive: true });
 	const text = serializeNote(fm, `# ${m.project.slug}\n\n${emptyIndex()}`);
-	writeFileSync(join(m.cfg.root, rel), text);
+	try {
+		writeAtomic(join(m.cfg.root, rel), text, null);
+	} catch {
+		return; // another session created it first
+	}
 	m.hashes.set(rel, hashText(text));
 	m.index.indexFile(rel);
 	m.sync.mark(rel, m.project.slug);
@@ -258,8 +272,10 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 		updated: now,
 		source: p.source ?? "agent",
 	};
+	let expect: string | null = null;
 	if (existsSync(abs)) {
 		const disk = readFileSync(abs, "utf8");
+		expect = hashText(disk);
 		const seen = m.hashes.get(rel);
 		if (seen === undefined)
 			throw new Error(
@@ -271,6 +287,8 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 			);
 		fm = { ...parseNote(disk).fm, type: p.type, updated: now };
 	} else {
+		// Other sessions write to the same vault: see their notes before judging a duplicate.
+		m.index.sync();
 		const twin = m.index
 			.bm25(
 				ftsQuery(`${p.title} ${p.body.slice(0, 200)}`),
@@ -306,7 +324,14 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 	if (p.scope === "project") ensureOverview(m);
 	mkdirSync(dirname(abs), { recursive: true });
 	const text = serializeNote(fm, body);
-	writeFileSync(abs, text);
+	try {
+		writeAtomic(abs, text, expect);
+	} catch (e) {
+		const msg = (e as Error).message;
+		if (msg.startsWith("exists") || msg.startsWith("changed"))
+			throw new Error(`${rel}: ${msg}. memory_read it, then update it.`);
+		throw e;
+	}
 	m.hashes.set(rel, hashText(text));
 	m.index.indexFile(rel);
 	m.sync.mark(rel, label(m, p.scope));
@@ -316,7 +341,7 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 			"superseded_by",
 			JSON.stringify(`[[${name}]]`),
 		);
-		writeFileSync(o.abs, next);
+		writeAtomic(o.abs, next);
 		if (m.hashes.has(o.rel)) m.hashes.set(o.rel, hashText(next));
 		m.index.indexFile(o.rel);
 		m.sync.mark(

@@ -154,6 +154,10 @@ Both fail open: if the model errors, the write or search goes through with a lin
 With `autoInject`, each turn's system prompt gets the project Overview (skipped while it has no prose and no notes; the index is cut first when over budget), open handoffs and pinned notes, cut to
 `injectBudgetChars`. The section is built on the first turn and returned unchanged until the next compaction, so notes written or edited mid-session (including in Obsidian) show up after compaction or in the next session. A section that changed every write would change the system prompt each time and break prompt caching and Magic Context's cache-aware deferral. It sits under its own `memory` section key, so it does not collide with Magic Context's `magic_context` one, and `memory_*` tools do not overlap its `ctx_*` tools (its own `ctx_memory` store is separate from this vault).
 
+## Several agents at once
+
+Any number of pi sessions can use one vault. Git work (commit, pull, push) is serialised across processes by `<git dir>/pi-memory.lock`; a session that finds it busy skips that run and tries again later instead of disabling sync. Each session commits only the paths it wrote (`commit --only`), and before a final sync or `memory_sync` it also adopts paths other sessions journalled but never committed, so little is left uncommitted when `pull --rebase --autostash` runs. Notes are written to a temp file and renamed; creating a note uses an exclusive link, so two sessions creating the same title cannot overwrite each other (the second is told to `memory_read` and update), and updating a note re-checks its hash at write time. `memory_write` syncs the shared search index first, so near-duplicate refusal sees notes other sessions wrote seconds ago. The Overview index is rebuilt again under the git lock just before each commit, so the committed index lists every session's notes. Not handled: two sessions editing the same note's body at nearly the same moment still end with a refusal for one of them, not a merge.
+
 ## Git
 
 All git runs through `git -C <root>` without a shell. Only the files the agent wrote are staged (`git add -- <paths>`,
