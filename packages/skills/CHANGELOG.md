@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/rackrot/pi-tools/compare/pi-skills-v0.2.0...pi-skills-v0.2.1) (2026-11-29)
+
+
+### Documentation
+
+* **skills:** bring the MCP skills up to the 2026-07-28 spec ([856c290](https://github.com/rackrot/pi-tools/commit/856c290e09ef1016579ca36be7cf59ff88ad10f0))
+
 ## [0.2.0](https://github.com/rackrot/pi-tools/compare/pi-skills-v0.1.2...pi-skills-v0.2.0) (2026-11-28)
 
 
