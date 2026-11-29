@@ -1,6 +1,6 @@
 {
 	"name": "@rackrot/pi-mcp-templates",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"description": "Catalog of MCP server templates for pi, installed into mcp.json with /mcp-add",
 	"type": "module",
 	"keywords": [
