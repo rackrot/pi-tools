@@ -12,6 +12,7 @@ import { callModel, type ModelRef } from "@rackrot/pi-core/model-call";
 import { missingModels } from "@rackrot/pi-core/retrieval";
 import { captureNotes } from "./capture.ts";
 import { loadConfig } from "./config.ts";
+import { consolidateDue, spawnConsolidate } from "./consolidate.ts";
 import { digestSession } from "./digest.ts";
 import { isRepoRoot } from "./git.ts";
 import { injectionFor, resetInjection } from "./inject.ts";
@@ -154,6 +155,104 @@ export default function (pi: ExtensionAPI) {
 				kind: "number",
 			},
 			{
+				path: ["memory", "consolidate", "enabled"],
+				label: "Consolidate job",
+				description:
+					"Start a detached consolidation at session end when the last run is older than minDays (needs a model and the decision model; default false). `pi-memory consolidate` runs it by hand",
+				kind: "boolean",
+			},
+			{
+				path: ["memory", "consolidate", "model"],
+				label: "Consolidate model",
+				description:
+					"provider/model that writes merged notes. Unset uses the summary model; with neither, duplicates are only listed for review",
+				kind: "text",
+			},
+			{
+				path: ["memory", "consolidate", "mode"],
+				label: "Consolidate mode",
+				description:
+					"auto applies verdicts above autoThreshold; review applies nothing and lists them in Inbox/ (default auto)",
+				kind: "enum",
+				values: ['"auto"', '"review"'],
+			},
+			{
+				path: ["memory", "consolidate", "minDays"],
+				label: "Consolidate min days",
+				description: "Days between runs started at session end (default 7)",
+				kind: "number",
+			},
+			{
+				path: ["memory", "consolidate", "autoThreshold"],
+				label: "Consolidate auto threshold",
+				description: "Probability from which a verdict is applied, 0 to 1 (default 0.9)",
+				kind: "number",
+			},
+			{
+				path: ["memory", "consolidate", "reviewThreshold"],
+				label: "Consolidate review threshold",
+				description:
+					"Probability from which an unapplied verdict is listed for review (default 0.6)",
+				kind: "number",
+			},
+			{
+				path: ["memory", "consolidate", "maxChanges"],
+				label: "Consolidate max changes",
+				description:
+					"Cap on model-driven changes per run; the rest is listed for review. Unset: no cap",
+				kind: "number",
+			},
+			{
+				path: ["memory", "consolidate", "supersededDays"],
+				label: "Consolidate superseded days",
+				description: "Superseded notes older than this are archived (default 30)",
+				kind: "number",
+			},
+			{
+				path: ["memory", "consolidate", "logDays"],
+				label: "Consolidate log days",
+				description: "Session digests in Log/ older than this are archived (default 90)",
+				kind: "number",
+			},
+			{
+				path: ["memory", "consolidate", "logRetentionDays"],
+				label: "Consolidate change-log retention (days)",
+				description: "Daily change-log files older than this are deleted (default 15)",
+				kind: "number",
+			},
+			{
+				path: ["memory", "consolidate", "timeoutSeconds"],
+				label: "Consolidate timeout (seconds)",
+				description: "Per model call (default 120)",
+				kind: "number",
+			},
+			{
+				path: ["memory", "consolidate", "validate", "enabled"],
+				label: "Consolidate validator",
+				description:
+					"Second pass: a separate model re-checks queued Inbox verdicts and applies those it confirms (needs validate.model; default false)",
+				kind: "boolean",
+			},
+			{
+				path: ["memory", "consolidate", "validate", "model"],
+				label: "Consolidate validator model",
+				description:
+					"provider/model for the validator. No default and no fallback, so the check stays independent of the consolidate model",
+				kind: "text",
+			},
+			{
+				path: ["memory", "consolidate", "validate", "maxPerRun"],
+				label: "Consolidate validator max per run",
+				description: "Validator calls per project and run (default 20)",
+				kind: "number",
+			},
+			{
+				path: ["memory", "consolidate", "validate", "timeoutSeconds"],
+				label: "Consolidate validator timeout (seconds)",
+				description: "Per validator call (default 120)",
+				kind: "number",
+			},
+			{
 				path: ["memory", "embedding", "provider"],
 				label: "Embedding provider",
 				description:
@@ -261,6 +360,7 @@ export default function (pi: ExtensionAPI) {
 				injectBudgetChars: 12000,
 				summary: { model: "anthropic/claude-haiku-5-5", minChanges: 3, timeoutSeconds: 60 },
 				capture: { enabled: true, everyTurns: 10, maxNotes: 3, mode: "auto" },
+				consolidate: { enabled: false, mode: "auto", minDays: 7, autoThreshold: 0.9 },
 				decision: {
 					enabled: false,
 					provider: "typesafe",
@@ -529,6 +629,7 @@ export default function (pi: ExtensionAPI) {
 				"warning",
 			);
 		clearTimeout(timer);
+		if (consolidateDue(m)) spawnConsolidate(m, ctx.cwd);
 		await m.decider?.close?.().catch(() => {});
 		m.index.close();
 	});

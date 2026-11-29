@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { getAgentDir, ModelRegistry, ModelRuntime } from "@earendil-works/pi-coding-agent";
+import { callModel, type ModelRef } from "@rackrot/pi-core/model-call";
+import { loadConfig } from "./config.ts";
+import { runConsolidate } from "./consolidate.ts";
+import type { Summarize } from "./summary.ts";
+import { createMemory } from "./tools.ts";
+import { type ConfiguredConfig, projectRel } from "./vault.ts";
+
+const USAGE = "usage: pi-memory consolidate [--project <slug>] [--dry-run]";
+
+async function main(argv: string[]) {
+	const { positionals, values } = parseArgs({
+		args: argv,
+		allowPositionals: true,
+		options: { project: { type: "string" }, "dry-run": { type: "boolean" } },
+	});
+	if (positionals[0] !== "consolidate") throw new Error(USAGE);
+	const cwd = process.cwd();
+	const agentDir = getAgentDir();
+	const cfg = loadConfig(cwd, agentDir);
+	if (!cfg.root) throw new Error("memory.root is not set in the global rackrot config");
+	const m = await createMemory(cfg as ConfiguredConfig, cwd, {
+		agentDir,
+		notify: (message) => console.error(message),
+	});
+	// Writes must not start background embedding in a short-lived process.
+	m.embedder = m.reranker = undefined;
+	try {
+		const { model, timeoutSeconds, validate: v } = cfg.consolidate;
+		const modelRegistry = new ModelRegistry(
+			await ModelRuntime.create({
+				authPath: join(agentDir, "auth.json"),
+				modelsPath: join(agentDir, "models.json"),
+			}),
+		);
+		const caller =
+			(ref: ModelRef, timeout: number): Summarize =>
+			(system, prompt) =>
+				callModel({ modelRegistry }, ref, {
+					system,
+					prompt,
+					maxTokens: 2000,
+					timeoutSeconds: timeout,
+				}).then((r) => r.text);
+		const call = model && caller(model, timeoutSeconds);
+		const validate = v.enabled && v.model ? caller(v.model, v.timeoutSeconds) : undefined;
+		const root = join(cfg.root, projectRel(cfg, ""));
+		const projects =
+			values.project !== undefined
+				? [values.project]
+				: readdirSync(root, { withFileTypes: true })
+						.filter((e) => e.isDirectory())
+						.map((e) => e.name);
+		console.log(await runConsolidate(m, projects, { dryRun: values["dry-run"], call, validate }));
+	} finally {
+		await m.decider?.close?.().catch(() => {});
+		m.index.close();
+	}
+}
+
+main(process.argv.slice(2)).then(
+	() => process.exit(0),
+	(e) => {
+		console.error((e as Error).message);
+		process.exit(1);
+	},
+);

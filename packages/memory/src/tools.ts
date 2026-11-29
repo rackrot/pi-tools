@@ -253,6 +253,22 @@ export function noteTarget(m: Memory, p: WriteParams) {
 	};
 }
 
+/** Marks an existing agent note as replaced by the note titled `by`; it stays searchable. */
+export function markSuperseded(m: Memory, o: { abs: string; rel: string }, by: string) {
+	const next = setField(
+		setField(readFileSync(o.abs, "utf8"), "status", "superseded"),
+		"superseded_by",
+		JSON.stringify(`[[${by}]]`),
+	);
+	writeAtomic(o.abs, next);
+	if (m.hashes.has(o.rel)) m.hashes.set(o.rel, hashText(next));
+	m.index.indexFile(o.rel);
+	m.sync.mark(
+		o.rel,
+		o.rel.startsWith(`${projectRel(m.cfg, m.project.slug)}/`) ? m.project.slug : "global",
+	);
+}
+
 export function memoryWrite(m: Memory, p: WriteParams): string {
 	if (p.type === "overview" && p.scope !== "project")
 		throw new Error("overview notes belong to the project scope");
@@ -289,10 +305,12 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 	} else {
 		// Other sessions write to the same vault: see their notes before judging a duplicate.
 		m.index.sync();
+		// A note being replaced is meant to be similar to its replacement.
+		const replaced = new Set((p.supersedes ?? []).map((s) => (/\.md$/.test(s) ? s : `${s}.md`)));
 		const twin = m.index
 			.bm25(
 				ftsQuery(`${p.title} ${p.body.slice(0, 200)}`),
-				(x) => x.startsWith(`${posix.dirname(rel)}/`) && !isArchived(m, x),
+				(x) => x.startsWith(`${posix.dirname(rel)}/`) && !isArchived(m, x) && !replaced.has(x),
 				5,
 			)
 			.map((n) => ({ n, s: similarity(`${n.title} ${n.body}`, `${p.title} ${p.body}`) }))
@@ -335,26 +353,14 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 	m.hashes.set(rel, hashText(text));
 	m.index.indexFile(rel);
 	m.sync.mark(rel, label(m, p.scope));
-	for (const o of old) {
-		const next = setField(
-			setField(readFileSync(o.abs, "utf8"), "status", "superseded"),
-			"superseded_by",
-			JSON.stringify(`[[${name}]]`),
-		);
-		writeAtomic(o.abs, next);
-		if (m.hashes.has(o.rel)) m.hashes.set(o.rel, hashText(next));
-		m.index.indexFile(o.rel);
-		m.sync.mark(
-			o.rel,
-			o.rel.startsWith(`${projectRel(m.cfg, m.project.slug)}/`) ? m.project.slug : "global",
-		);
-	}
+	for (const o of old) markSuperseded(m, o, name);
 	if (p.scope === "project" || old.length) refreshIndex(m);
 	kickEmbeddings(m);
 	return `Wrote ${rel}${old.length ? `; marked superseded: ${old.map((o) => o.rel).join(", ")}` : ""}`;
 }
 
-export function memoryArchive(m: Memory, path: string): string {
+/** Moves the note into the archive and returns where it went. */
+export function archiveNote(m: Memory, path: string) {
 	const { abs, rel } = resolveInVault(m.cfg, /\.md$/.test(path) ? path : `${path}.md`, true);
 	if (!existsSync(abs)) throw new Error(`No note at ${rel}`);
 	const from = rel.slice(agentRel(m.cfg).length + 1);
@@ -369,6 +375,11 @@ export function memoryArchive(m: Memory, path: string): string {
 	m.sync.mark(rel, l);
 	m.sync.mark(dest, l, true);
 	if (l === m.project.slug) refreshIndex(m);
+	return { rel, dest };
+}
+
+export function memoryArchive(m: Memory, path: string): string {
+	const { rel, dest } = archiveNote(m, path);
 	return `Archived ${rel} to ${dest}`;
 }
 

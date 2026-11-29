@@ -13,6 +13,9 @@
 		"skills",
 		"README.md"
 	],
+	"bin": {
+		"pi-memory": "./src/cli.ts"
+	},
 	"scripts": {
 		"test": "node --test test/*.test.ts"
 	},
@@ -44,7 +47,7 @@
 		"directory": "packages/memory"
 	},
 	"engines": {
-		"node": ">=22.13"
+		"node": ">=24"
 	},
 	"peerDependenciesMeta": {
 		"@receptron/laya": {

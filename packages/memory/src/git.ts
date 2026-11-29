@@ -253,7 +253,8 @@ export class GitSync {
 			: "Synced (commit, pull --rebase, push).";
 	}
 
-	commit = () => this.#run(() => this.#commit());
+	/** `message` puts every dirty path in one commit with that message, instead of one per label. */
+	commit = (message?: string) => this.#run(() => this.#commit(message));
 	pull = async () => (await this.#run(() => this.#pull(), false)) ?? false;
 	push = () => this.#run(() => this.#push(), undefined);
 
@@ -278,11 +279,11 @@ export class GitSync {
 		this.opts.notify(`memory: git sync disabled for this session: ${this.disabled}`, "error");
 	}
 
-	async #commit() {
+	async #commit(message?: string) {
 		if (this.dirty.size) this.opts.beforeCommit?.();
 		const byLabel = new Map<string, string[]>();
 		for (const [path, label] of this.dirty)
-			byLabel.set(label, [...(byLabel.get(label) ?? []), path]);
+			byLabel.set(message ? "" : label, [...(byLabel.get(message ? "" : label) ?? []), path]);
 		for (const [label, paths] of byLabel) {
 			const gone = paths.filter((p) => !existsSync(join(this.root, p)));
 			const here = paths.filter((p) => !gone.includes(p));
@@ -306,14 +307,14 @@ export class GitSync {
 			for (let i = 0; i + 1 < changed.length; i += 2)
 				files.push({ status: changed[i], path: changed[i + 1] });
 			if (files.length) {
-				const summary = this.#summarise(files);
+				const summary = message ?? this.#summarise(files);
 				// `--only -- paths` commits just these paths even if the user has other files staged.
 				await git(this.root, [
 					"commit",
 					"-q",
 					"--only",
 					"-m",
-					`memory(${label}): ${summary.slice(0, 120)}`,
+					message ?? `memory(${label}): ${summary.slice(0, 120)}`,
 					"--",
 					...files.map((f) => f.path),
 				]);

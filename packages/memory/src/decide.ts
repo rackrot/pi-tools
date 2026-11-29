@@ -57,7 +57,7 @@ export interface WriteCheck {
 }
 
 /** Notes in the same folder most similar to the one being written, excluding those already replaced. */
-function neighbours(m: Memory, rel: string, p: WriteParams): NoteRow[] {
+export function neighbours(m: Memory, rel: string, p: WriteParams): NoteRow[] {
 	m.index.sync();
 	const dir = `${posix.dirname(rel)}/`;
 	const skip = new Set(p.supersedes ?? []);

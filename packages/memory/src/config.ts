@@ -32,6 +32,36 @@ export interface CaptureConfig {
 	timeoutSeconds: number;
 }
 
+export interface ValidateConfig {
+	enabled: boolean;
+	/** No default and no fallback (not even to the consolidate model): the check must be independent. */
+	model?: ModelRef;
+	/** Validator calls per project and run, at most. */
+	maxPerRun: number;
+	timeoutSeconds: number;
+}
+
+export interface ConsolidateConfig {
+	enabled: boolean;
+	/** Falls back to `summary.model` like capture; with neither, merges are only queued for review. */
+	model?: ModelRef;
+	/** `auto` applies verdicts above `autoThreshold`; `review` applies nothing and lists every verdict in Inbox/. */
+	mode: "auto" | "review";
+	/** Days between runs started from the session-end hook. */
+	minDays: number;
+	autoThreshold: number;
+	/** Verdicts from here up to `autoThreshold` are listed for review. */
+	reviewThreshold: number;
+	/** Opt-in cap on model-driven changes per run; unset means uncapped. */
+	maxChanges?: number;
+	supersededDays: number;
+	logDays: number;
+	logRetentionDays: number;
+	timeoutSeconds: number;
+	/** Second pass over the review inbox by a separate model. */
+	validate: ValidateConfig;
+}
+
 export interface MemoryConfig {
 	/** Git repo / Obsidian vault root. Read from the global layer only. */
 	root?: string;
@@ -47,6 +77,7 @@ export interface MemoryConfig {
 	injectBudgetChars: number;
 	summary: SummaryConfig;
 	capture: CaptureConfig;
+	consolidate: ConsolidateConfig;
 	embedding: ModelProviderConfig;
 	reranker?: ModelProviderConfig;
 	/** Optional System One checks on writes and searches. Global layer only: it names a remote endpoint that receives note text. */
@@ -112,8 +143,13 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 	const sum = <T>(f: (j: Json) => T | undefined) => sums.map(f).reduce((a, b) => b ?? a);
 	const caps = both.map((j) => obj(j.capture));
 	const cap = <T>(f: (j: Json) => T | undefined) => caps.map(f).reduce((a, b) => b ?? a);
+	const cons = both.map((j) => obj(j.consolidate));
+	const con = <T>(f: (j: Json) => T | undefined) => cons.map(f).reduce((a, b) => b ?? a);
+	const vals = cons.map((j) => obj(j.validate));
+	const val = <T>(f: (j: Json) => T | undefined) => vals.map(f).reduce((a, b) => b ?? a);
 	const posInt = (v: unknown) =>
 		Number.isInteger(v) && (v as number) > 0 ? (v as number) : undefined;
+	const autoThreshold = con((j) => unit(j.autoThreshold)) ?? 0.9;
 	return {
 		root: root && resolve(root.replace(/^~(?=$|[\\/])/, homedir())),
 		agentDir: folder(g.agentDir) ?? "Agent",
@@ -142,6 +178,25 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 			maxNotes: cap((j) => posInt(j.maxNotes)) ?? 3,
 			mode: cap((j) => (j.mode === "auto" || j.mode === "stage" ? j.mode : undefined)) ?? "auto",
 			timeoutSeconds: cap((j) => posInt(j.timeoutSeconds)) ?? 60,
+		},
+		consolidate: {
+			enabled: con((j) => (typeof j.enabled === "boolean" ? j.enabled : undefined)) ?? false,
+			model: con((j) => parseRef(j.model)) ?? sum((j) => parseRef(j.model)),
+			mode: con((j) => (j.mode === "auto" || j.mode === "review" ? j.mode : undefined)) ?? "auto",
+			minDays: con((j) => posInt(j.minDays)) ?? 7,
+			autoThreshold,
+			reviewThreshold: Math.min(con((j) => unit(j.reviewThreshold)) ?? 0.6, autoThreshold),
+			maxChanges: con((j) => posInt(j.maxChanges)),
+			supersededDays: con((j) => posInt(j.supersededDays)) ?? 30,
+			logDays: con((j) => posInt(j.logDays)) ?? 90,
+			logRetentionDays: con((j) => posInt(j.logRetentionDays)) ?? 15,
+			timeoutSeconds: con((j) => posInt(j.timeoutSeconds)) ?? 120,
+			validate: {
+				enabled: val((j) => (typeof j.enabled === "boolean" ? j.enabled : undefined)) ?? false,
+				model: val((j) => parseRef(j.model)),
+				maxPerRun: val((j) => posInt(j.maxPerRun)) ?? 20,
+				timeoutSeconds: val((j) => posInt(j.timeoutSeconds)) ?? 120,
+			},
 		},
 		embedding: mergeProvider(DEFAULT_EMBEDDING, [
 			...skill.map((j) => j.embedding),

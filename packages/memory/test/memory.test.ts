@@ -6,6 +6,7 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,11 +16,12 @@ import type { Decider } from "@rackrot/pi-core/decision";
 import { writeAtomic } from "../src/atomic.ts";
 import { captureNotes } from "../src/capture.ts";
 import { loadConfig } from "../src/config.ts";
+import { runConsolidate } from "../src/consolidate.ts";
 import { checkWrite, filterRelevant } from "../src/decide.ts";
 import { digestSession } from "../src/digest.ts";
 import { GitSync } from "../src/git.ts";
 import { buildInjection, injectionFor, resetInjection } from "../src/inject.ts";
-import { findSecret, hashText } from "../src/note.ts";
+import { findSecret, hashText, serializeNote } from "../src/note.ts";
 import { INDEX_END, INDEX_START } from "../src/overview.ts";
 import { summarizeProject } from "../src/summary.ts";
 import {
@@ -577,4 +579,222 @@ test("writeAtomic refuses to create over an existing note or update one that cha
 	assert.throws(() => writeAtomic(file, "two", hashText("not the content")), /^Error: changed/);
 	writeAtomic(file, "two", hashText("one"));
 	assert.equal(readFileSync(file, "utf8"), "two");
+});
+
+// consolidate: notes are written straight to disk (memory_write refuses near-duplicates, which is
+// what these tests need) and backdated, because the job leaves anything touched in the last 24h alone.
+type Mem = Awaited<ReturnType<typeof setup>>["m"];
+const project = (m: Mem) => join(m.cfg.root, "Agent", "Projects", m.project.slug);
+function seed(m: Mem, title: string, body: string, days: number, fm: Record<string, unknown> = {}) {
+	const file = join(project(m), `${title}.md`);
+	mkdirSync(project(m), { recursive: true });
+	const at = new Date(Date.now() - days * 86_400_000);
+	writeFileSync(
+		file,
+		serializeNote(
+			{
+				type: "fact",
+				created: at.toISOString(),
+				updated: at.toISOString(),
+				source: "agent",
+				...fm,
+			},
+			body,
+		),
+	);
+	utimesSync(file, at, at);
+}
+const changeLog = (m: Mem) =>
+	readdirSync(join(project(m), ".consolidate"))
+		.filter((f) => f.startsWith("changes-"))
+		.flatMap((f) =>
+			readFileSync(join(project(m), ".consolidate", f), "utf8")
+				.trim()
+				.split("\n")
+				.map((l) => JSON.parse(l)),
+		);
+
+test("consolidate archives old superseded notes, drops old change logs and commits once", async () => {
+	const { m, root } = await setup();
+	seed(m, "Old plan", "We ship on Fridays.", 40, {
+		status: "superseded",
+		superseded_by: "[[New plan]]",
+	});
+	seed(m, "New plan", "We ship on Tuesdays.", 40);
+	mkdirSync(join(project(m), ".consolidate"), { recursive: true });
+	const stale = join(project(m), ".consolidate", "changes-2020-01-01.jsonl");
+	writeFileSync(stale, "{}\n");
+
+	await runConsolidate(m, [m.project.slug]);
+
+	assert.ok(!existsSync(join(project(m), "Old plan.md")));
+	assert.ok(existsSync(join(root, "Agent", "archive", "Projects", m.project.slug, "Old plan.md")));
+	assert.ok(existsSync(join(project(m), "New plan.md")));
+	assert.ok(!existsSync(stale));
+	const entries = changeLog(m);
+	assert.ok(entries.some((e) => e.action === "archive" && e.applied && e.before.length === 1));
+	assert.ok(!JSON.stringify(entries).includes("Fridays"));
+	assert.match(
+		sh(root, "log", "-1", "--format=%B"),
+		/^consolidate memory\n\n- archive .*Old plan\.md/,
+	);
+	const files = sh(root, "show", "--name-only", "--format=", "HEAD");
+	assert.match(files, /\.consolidate\/changes-/);
+	assert.match(files, /archive\/Projects\/.*Old plan\.md/);
+	assert.doesNotMatch(sh(root, "status", "--porcelain", "--", "Agent"), /\.consolidate|archive/);
+});
+
+test("consolidate applies outdated verdicts above autoThreshold and lists the rest for review", async () => {
+	const { m } = await setup();
+	const body = "Deploys go through the blue green switch on the load balancer.";
+	seed(m, "Deploy A", body, 60);
+	seed(m, "Deploy B", body, 59);
+	seed(m, "Deploy C", body, 30);
+	// Deploy C is newer than A and B, so only they are asked about it: A with 0.95, B with 0.7.
+	m.decider = {
+		ask: async (state, q) => {
+			const name = (state as { note: { title: string } }).note.title;
+			const p = name === "Deploy A" ? 0.95 : name === "Deploy B" ? 0.7 : 0;
+			return Object.fromEntries(
+				Object.keys(q).map((k) => [
+					k,
+					k.includes(":Agent/Projects/") &&
+					k.startsWith("outdated:Agent/Projects/" + m.project.slug + "/Deploy C")
+						? p
+						: 0,
+				]),
+			);
+		},
+	};
+	await runConsolidate(m, [m.project.slug]);
+
+	assert.match(readFileSync(join(project(m), "Deploy A.md"), "utf8"), /status: superseded/);
+	assert.doesNotMatch(readFileSync(join(project(m), "Deploy B.md"), "utf8"), /superseded/);
+	const review = readdirSync(join(project(m), "Inbox")).find((f) => f.startsWith("Consolidation "));
+	assert.ok(review);
+	assert.match(readFileSync(join(project(m), "Inbox", review), "utf8"), /\[\[Deploy B\]\]/);
+	const log = changeLog(m);
+	assert.ok(log.some((e) => e.action === "supersede" && e.applied));
+	assert.ok(log.some((e) => e.action === "queue-review" && !e.applied));
+});
+
+test("a second consolidate run exits while the first holds the lease", async () => {
+	const { m } = await setup();
+	seed(m, "Only note", "Some fact about caching.", 5);
+	seed(m, "Other note", "Some fact about queues.", 5);
+	let release = () => {};
+	const gate = new Promise<void>((r) => (release = r));
+	m.decider = { ask: () => gate.then(() => ({ stale: 0 })) };
+	const first = runConsolidate(m, [m.project.slug]);
+	await new Promise((r) => setTimeout(r, 100));
+	assert.match(await runConsolidate(m, [m.project.slug]), /holds the lease/);
+	release();
+	await first;
+	assert.doesNotMatch(await runConsolidate(m, [m.project.slug]), /holds the lease/);
+});
+
+test("consolidate merges duplicates into one note and archives both originals", async () => {
+	const { m, root } = await setup();
+	const body = "The cache entries expire after sixty seconds in the edge tier.";
+	seed(m, "Cache TTL one", body, 20);
+	seed(m, "Cache TTL two", body, 21);
+	m.decider = {
+		ask: async (_s, q) =>
+			Object.fromEntries(Object.keys(q).map((k) => [k, k.startsWith("duplicate:") ? 0.95 : 0])),
+	};
+	const call = async () =>
+		JSON.stringify({ title: "Cache TTL", body: "Edge cache entries expire after 60 seconds." });
+	await runConsolidate(m, [m.project.slug], { call });
+
+	const merged = readFileSync(join(project(m), "Cache TTL.md"), "utf8");
+	assert.match(merged, /supersedes:/);
+	const archive = join(root, "Agent", "archive", "Projects", m.project.slug);
+	assert.deepEqual(readdirSync(archive).sort(), ["Cache TTL one.md", "Cache TTL two.md"]);
+	assert.equal(changeLog(m).filter((e) => e.action === "merge" && e.applied).length, 1);
+
+	// A merge that leaks a secret is refused and both originals stay.
+	seed(m, "Key one", "The signing service uses the shared key for the build.", 20);
+	seed(m, "Key two", "The signing service uses the shared key for the build.", 21);
+	const leaky = async () => JSON.stringify({ title: "Keys", body: "token = abcd1234efgh5678ijkl" });
+	await runConsolidate(m, [m.project.slug], { call: leaky });
+	assert.ok(
+		existsSync(join(project(m), "Key one.md")) && existsSync(join(project(m), "Key two.md")),
+	);
+	assert.ok(!existsSync(join(project(m), "Keys.md")));
+});
+
+// Two old notes each outdated by a newer one; the first-pass decider is only 0.7 sure, so both are queued.
+async function queued() {
+	const { m } = await setup();
+	seed(m, "Deploy old", "Deploys go through the blue green switch on the load balancer.", 60);
+	seed(m, "Deploy new", "Deploys go through the blue green switch on the load balancer.", 30);
+	seed(
+		m,
+		"Backup old",
+		"Nightly backups of the database run at two in the morning to cold storage.",
+		60,
+	);
+	seed(
+		m,
+		"Backup new",
+		"Nightly backups of the database run at two in the morning to cold storage.",
+		30,
+	);
+	m.decider = {
+		// only the matching old/new pair, so the verdicts do not depend on neighbour order
+		ask: async (s, q) =>
+			Object.fromEntries(
+				Object.keys(q).map((k) => {
+					const topic = /Deploy|Backup/.exec(JSON.stringify(s))?.[0] ?? "";
+					return [k, k.startsWith("outdated:") && k.endsWith(`${topic} new.md`) ? 0.7 : 0];
+				}),
+			),
+	};
+	await runConsolidate(m, [m.project.slug]);
+	m.decider = { ask: async (_s, q) => Object.fromEntries(Object.keys(q).map((k) => [k, 0])) };
+	m.cfg.consolidate.validate = { enabled: true, maxPerRun: 20, timeoutSeconds: 1 };
+	return m;
+}
+const reviewText = (m: Mem) => {
+	const f = readdirSync(join(project(m), "Inbox")).find((x) => x.startsWith("Consolidation "));
+	return readFileSync(join(project(m), "Inbox", f ?? ""), "utf8");
+};
+
+test("validator confirms a queued verdict, which is applied through the first-pass code", async () => {
+	const m = await queued();
+	assert.doesNotMatch(readFileSync(join(project(m), "Deploy old.md"), "utf8"), /superseded/);
+	await runConsolidate(m, [m.project.slug], {
+		validate: async () => JSON.stringify({ verdict: "act", reason: "the new note replaces it" }),
+	});
+	assert.match(readFileSync(join(project(m), "Deploy old.md"), "utf8"), /status: superseded/);
+	const log = changeLog(m);
+	assert.ok(log.some((e) => e.action === "supersede" && e.applied));
+	const v = log.find((e) => e.action === "validate" && e.notes[0].endsWith("Deploy old.md"));
+	assert.equal(v?.result, "act");
+	assert.equal(v?.applied, true);
+	assert.match(reviewText(m), /- \[x\] \*\*outdated\*\* \[\[Deploy old\]\].*"status":"done"/);
+});
+
+test("validator rejection is final, and a verdict whose note changed expires without a model call", async () => {
+	const m = await queued();
+	const edited = join(project(m), "Backup old.md");
+	const text = readFileSync(edited, "utf8");
+	writeFileSync(edited, `${text}\nAlso copied offsite.\n`);
+	const old = new Date(Date.now() - 60 * 86_400_000);
+	utimesSync(edited, old, old);
+	let calls = 0;
+	const validate = async () => {
+		calls++;
+		return JSON.stringify({ verdict: "reject", reason: "still valid" });
+	};
+	await runConsolidate(m, [m.project.slug], { validate });
+	await runConsolidate(m, [m.project.slug], { validate });
+	assert.equal(calls, 1);
+	assert.doesNotMatch(readFileSync(join(project(m), "Deploy old.md"), "utf8"), /superseded/);
+	assert.doesNotMatch(readFileSync(edited, "utf8"), /superseded/);
+	const results = changeLog(m)
+		.filter((e) => e.action === "validate")
+		.map((e) => e.result)
+		.sort();
+	assert.deepEqual(results, ["expired", "reject"]);
 });
