@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.3](https://github.com/rackrot/pi-tools/compare/pi-mcp-templates-v1.0.2...pi-mcp-templates-v1.0.3) (2026-11-29)
+
+
+### Miscellaneous Chores
+
+* **main:** release pi-mcp-templates 1.0.2 ([#64](https://github.com/rackrot/pi-tools/issues/64)) ([f0945c0](https://github.com/rackrot/pi-tools/commit/f0945c02050e621888f61b69063d5a9a6faa94d1))
+
 ## [1.0.2](https://github.com/rackrot/pi-tools/compare/pi-mcp-templates-v1.0.1...pi-mcp-templates-v1.0.2) (2026-11-29)
 
 
