@@ -2,7 +2,7 @@
 
 Review the implementation source of an MCP server (or the token and session handling of a client) and report with `file:line` evidence. The protocol requirements below were checked against the 2026-07-28 revision. Re-read the live spec for anything you cite as a MUST.
 
-The baseline controls MCP-01 to MCP-05 are this skill's own checklist, built on the spec's server requirements. They are not an official standard.
+The baseline controls MCP-01 to MCP-06 are this skill's own checklist, built on the spec's server requirements. They are not an official standard.
 
 ## 1. Classify the target
 
@@ -82,6 +82,14 @@ Spec basis: servers must validate all tool inputs.
 - A remote server is built on an official SDK and the dependency is pinned and current. The official list and tiers are at <https://modelcontextprotocol.io/docs/2026-07-28/sdk>. Tier 1 is the most complete and supported, and Tier 3 is the least mature, so note the tier of the SDK in use.
 - A hand-rolled HTTP layer is `NEEDS INVESTIGATION` until the repo shows direct evidence for auth, validation, limits, and header checks.
 
+### MCP-06 Multi round-trip and task state (2026-07-28)
+
+Mark N/A when the code never returns `input_required` results, `requestState`, or task handles. Spec basis: `requestState` is attacker-controlled input.
+- A `requestState` that affects authorization, resource access or business logic is protected with HMAC or AEAD, and state that fails verification is rejected. Plain base64 JSON the retry trusts is a finding.
+- The signed payload binds the authenticated principal, a short expiry, and the originating method with a digest of its salient parameters, and the server checks each on the retry (spec SHOULD). A redemption that must happen once is enforced server-side, because those checks alone don't make state single-use.
+- The server sends only input requests (elicitation, sampling, roots) of a kind the client declared, and only on `tools/call`, `prompts/get` or `resources/read`.
+- For the tasks extension, a `taskId` is a handle: `tasks/get`, `tasks/update` and `tasks/cancel` check the caller against the task's owner every time, task results are not readable by another principal, and the task exists durably before the response. A task is returned only to a client that declared the extension.
+
 ### Client duties (when the target is a client)
 
 Review only what the client code shows. Spec basis, 2026-07-28 authorization:
@@ -90,8 +98,12 @@ Review only what the client code shows. Spec basis, 2026-07-28 authorization:
 - Use PKCE. Before redirecting the user, record the `issuer` from the validated authorization server metadata alongside the PKCE verifier (and `state`). An issuer taken from an unvalidated source defeats the check.
 - Validate `iss` on the authorization response (RFC 9207) before sending the code to any token endpoint. If the metadata sets `authorization_response_iss_parameter_supported` to true, reject a response with no `iss`. Compare a present `iss` to the recorded issuer by exact string match, with no normalization. Apply this to error responses too, and don't act on or display `error`, `error_description`, or `error_uri` on a mismatch.
 - Send the token only to the server it was issued for, in the `Authorization` header on every HTTP request and never in the query string. Never send a token to a different MCP server.
+- Register by the spec's priority: pre-registered credentials, then Client ID Metadata Documents when the authorization server sets `client_id_metadata_document_supported`, then Dynamic Client Registration only as a fallback (deprecated in this revision). A DCR request sets an appropriate `application_type`.
+- Key persisted client credentials by the issuer that granted them, never reuse them with a different authorization server, and re-register when the authorization server changes.
 - Keep refresh tokens confidential in transit and storage, and don't assume one will be issued.
 - Don't trust a server-provided session ID as proof of identity or authorization.
+- Echo `requestState` back byte for byte and never parse or modify it, and send `inputResponses` only for the input requests the server made, after the user consented to each.
+- Re-issue a request that lost its response stream as a new request with a new ID. Resuming with `Last-Event-ID` is gone.
 
 ### Transport checks
 
@@ -150,6 +162,7 @@ Target: server | client   Revision: <date>   Transport: <stdio | HTTP>   Exposur
 | MCP-03 Rate limits | | |
 | MCP-04 Input validation | | |
 | MCP-05 Official SDK | | |
+| MCP-06 Multi round-trip and task state | | |
 | Transport checks | | |
 
 ## RCE vectors

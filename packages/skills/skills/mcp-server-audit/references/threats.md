@@ -32,9 +32,12 @@ For each tool that takes a URL, host or path and fetches it server-side, run the
 ss -tlnp | grep -E 'node|python|uvx|npx|mcp'
 
 # Does an HTTP endpoint answer without credentials? (owned servers only)
+# 2026-07-28 request: version and method headers plus _meta. A legacy (2025-11-25 or earlier) server
+# ignores the extras, but may answer 400 or 404 until you also send initialize and Mcp-Session-Id.
 curl -s -i -X POST http://127.0.0.1:8000/mcp \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | head -n 20
+  -H 'MCP-Protocol-Version: 2026-07-28' -H 'Mcp-Method: tools/list' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}' | head -n 20
 ```
 
 A server meant to be private that returns a tool list here without a token is a finding. Public, intentionally anonymous read-only servers (a public code search, for example) are fine if the user accepts that. A remote server that needs auth should answer 401 with a `WWW-Authenticate` header pointing at its protected resource metadata, and a local one should bind `127.0.0.1` and check `Origin` (DNS rebinding). The 2026-07-28 revision drops the `initialize` handshake, so a modern server may also expect `MCP-Protocol-Version`, `Mcp-Method` and `_meta` on every request; a 400 for a missing header is not proof of auth.

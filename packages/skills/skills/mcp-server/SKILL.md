@@ -9,7 +9,7 @@ Not for security or release review of a finished server (`mcp-server-review`, if
 
 Step 1 decides what the server exposes; the rest implement it with the official SDK for the repo's language. One reference per SDK (C# excepted, see step 2) holds the install line, registration code, and transport setup.
 
-The official SDKs changed shape with the 2026-07-28 protocol revision (new package names, renamed classes, transport options moved). Code from older tutorials and from model memory often fails to import. Check each SDK's current docs before writing against it. On 2026-10-17, 2026-07-28 was still the latest revision, and the references record the SDK versions they were checked against.
+The official SDKs changed shape with the 2026-07-28 protocol revision (new package names, renamed classes, transport options moved). Code from older tutorials and from model memory often fails to import. Check each SDK's current docs before writing against it. The revision also removed the handshake and sessions and deprecated Roots, Sampling, Logging and Dynamic Client Registration. Read [protocol 2026-07-28](references/protocol-2026-07-28.md) for what the SDK handles and what the author must supply (caching hints, multi round-trip approval state, tasks, list-change subscriptions). On 2026-10-17, 2026-07-28 was still the latest revision, and the references record the SDK versions they were checked against.
 
 ## Steps
 
@@ -29,7 +29,7 @@ The official SDKs changed shape with the 2026-07-28 protocol revision (new packa
    - **Streamable HTTP** for a shared or hosted server: one endpoint (conventionally `/mcp`) that accepts POST. Bind to `127.0.0.1` unless you front it with a proxy. Some SDK HTTP handlers (the TypeScript one, for example) neither authenticate nor check `Host` and `Origin`, so put token validation and those checks in front. The spec requires the Origin check against DNS rebinding.
    - Don't start new work on the legacy HTTP+SSE transport. It is deprecated, and the Rust SDK ships no implementation of it.
 6. **Keep stdout clean on stdio.** stdout carries the protocol, so a stray print corrupts the stream and the client reports a parse error or hangs. Send logs, banners, and tracing to stderr. Configure the logging library's writer explicitly, because several default to stdout.
-7. **Return errors the model can use.** A failure the model can fix (bad title, upstream timeout, no match) is a tool result with `isError: true` and a clear message. A malformed request or a server fault is a protocol error. Each SDK has its own split, listed in its reference. Never return an error message as ordinary success text, because the model and the client UI then treat it as the answer. Don't leak stack traces or internal paths in either form.
+7. **Return errors the model can use.** A failure the model can fix (bad title, upstream timeout, no match) is a tool result with `isError: true` and a clear message. A malformed request, an unknown tool or a server fault is a protocol error, and a `resources/read` of an unknown URI is `-32602`, never an empty result. Each SDK has its own split, listed in its reference. Never return an error message as ordinary success text, because the model and the client UI then treat it as the answer. Don't leak stack traces or internal paths in either form.
 8. **Make tools safe to retry.** Prefer idempotent tools, accept an idempotency key on writes, and keep state in your own store under an explicit handle that a tool returns, since there is no protocol session to hold it. Apply the safeguards the design assigns to each risk tier.
 9. **Pin versions.** Pin the SDK in the lock file and read its release notes on upgrade. The TypeScript (2.x), Python (2.x), and Rust (3.x) SDKs have all had recent breaking major releases, and a floating range would pick one up silently.
 10. **Test it.**
@@ -51,6 +51,7 @@ MCP Apps lets a tool return an interactive HTML view. Read [MCP Apps](references
 
 ## Sources
 
+- <https://modelcontextprotocol.io/specification/2026-07-28/changelog> (changes since 2025-11-25)
 - <https://modelcontextprotocol.io/docs/2026-07-28/sdk> (official SDK list and tiers)
 - <https://modelcontextprotocol.io/specification/2026-07-28/basic/transports> (stdio, Streamable HTTP)
 - <https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/cli> (Inspector CLI, exit codes)

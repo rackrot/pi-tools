@@ -28,9 +28,9 @@ First decide the protocol era under test. The Inspector's protocol-eras page (<h
 
 **Modern (revision 2026-07-28):** there is no `initialize` handshake. A client sends `server/discover` to learn supported versions, capabilities, and identity, and then every request carries its protocol version and client capabilities in `_meta`. Over HTTP, every POST also carries `MCP-Protocol-Version`, `Mcp-Method`, and (for `tools/call`, `resources/read`, `prompts/get`) `Mcp-Name`.
 
-1. Discover: confirm the supported versions and advertised capabilities match what the code registers.
+1. Discover: confirm the supported versions and advertised capabilities (including extensions such as `io.modelcontextprotocol/tasks`) match what the code registers, and that the result carries `ttlMs` and `cacheScope`.
 2. Call each discovery method the server supports: `tools/list`, `resources/list`, `resources/templates/list`, `prompts/list`.
-3. Follow pagination until no cursor remains.
+3. Follow pagination until no cursor remains. Every list result and `resources/read` result carries `resultType`, `ttlMs` and `cacheScope`, and `cacheScope` is `private` for anything that varies by credential. Repeat a list call and confirm the order is unchanged.
 4. Exercise at least one representative read-only item from every advertised capability class.
 
 **Legacy (revisions through 2025-11-25):** in one session, send `initialize` with a version the server claims to support, confirm the negotiated version and capabilities, send `notifications/initialized`, call `ping`, then run steps 2 to 4. Keep all of it in one process, because a new stdio process is a new session and one-shot requests test several incomplete sessions instead of one valid one.
@@ -66,9 +66,12 @@ Probe each of these against the local candidate and verify the response has the 
 - An unknown method (HTTP: 404 with `-32601`).
 - An unsupported protocol version (modern HTTP: 400 with an unsupported-version error that lists supported versions).
 - Modern HTTP: a missing or mismatched `MCP-Protocol-Version`, `Mcp-Method`, or `Mcp-Name` header (400 with `-32020`).
-- Modern-only HTTP: `GET` or `DELETE` on the MCP endpoint (405).
+- Modern-only HTTP: `GET` or `DELETE` on the MCP endpoint (405). An `Mcp-Session-Id` request header is ignored and no session ID is minted or echoed.
+- Modern: `ping`, `logging/setLevel` and `resources/subscribe` are not served (`-32601`), and no `notifications/message` arrives unless the request set `io.modelcontextprotocol/logLevel`.
 - Legacy: a request before initialization completes, and repeated initialization.
-- An unknown tool, resource, and prompt name.
+- An unknown tool, resource, and prompt name. An unknown tool or resource is `-32602`, and a missing resource never returns an empty `contents` array (`-32002` is the old code).
+- A `tools/call` that needs input (multi round-trip): the result is `resultType: "input_required"` with `inputRequests` and/or `requestState`. Retry with `inputResponses` under a new request ID and confirm completion, then retry with a tampered `requestState` and confirm it is rejected with no side effect.
+- Task-creating tools: confirm a `task` result only when the request declared the tasks extension, and that `tasks/get` reaches a terminal state.
 - Missing, extra, wrong-type, and out-of-bounds arguments.
 - A request at the documented size limit and one beyond it.
 - A controlled internal failure, with credentials and stack traces redacted in the record.

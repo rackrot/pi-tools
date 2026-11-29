@@ -37,7 +37,7 @@ Start with scoped credentials and a verified read-only mode, put approval on eve
 ## 3. Choose hosting and auth
 
 - Pick stdio when a developer's client launches the server on the same machine. Credentials come from the environment, and the authorization spec says stdio servers should not follow the HTTP OAuth flow.
-- Pick Streamable HTTP for anything shared, hosted, or used by unattended agents. Design every instance to be interchangeable behind a load balancer. The 2026-07-28 revision removes protocol sessions, so state belongs in your own store, keyed by an explicit handle the tool returns (the spec's "Stateful Tools" section shows the pattern).
+- Pick Streamable HTTP for anything shared, hosted, or used by unattended agents. Design every instance to be interchangeable behind a load balancer. The 2026-07-28 revision removes protocol sessions ([what else changed](protocol-2026-07-28.md)), so state belongs in your own store, keyed by an explicit handle the tool returns (the spec's "Stateful Tools" section shows the pattern).
 - For a remote server, act as an OAuth 2.1 resource server only. Validate tokens and never mint them. Build the authorization server separately (the `api-oauth-provider` skill, if installed) or use an existing identity provider.
   - Publish protected resource metadata (RFC 9728) and answer an unauthenticated request with 401 and a `WWW-Authenticate` header that points to it.
   - Accept only tokens issued for this server as audience (RFC 8707). The spec says servers must not accept or transit any other tokens, so never forward the caller's bearer token to an upstream API. Get a separate upstream credential (token exchange or a service credential) and keep the user's identity in your audit log.
