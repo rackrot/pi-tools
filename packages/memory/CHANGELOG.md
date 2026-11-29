@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/rackrot/pi-tools/compare/pi-memory-v1.2.0...pi-memory-v1.2.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **memory:** safe with several agents writing and committing at once ([eb28b55](https://github.com/rackrot/pi-tools/commit/eb28b5563a87e80e21aa10d521d48d57e7ab7a0a))
+
 ## [1.2.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v1.1.0...pi-memory-v1.2.0) (2026-11-28)
 
 
