@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/rackrot/pi-tools/compare/pi-mcp-templates-v1.0.1...pi-mcp-templates-v1.0.2) (2026-11-29)
+
+
+### Miscellaneous Chores
+
+* require node &gt;=24 in memory, skill-index and mcp-templates ([6634a17](https://github.com/rackrot/pi-tools/commit/6634a17bebb2141c69d3ba14d82790ee88b76a75))
+
 ## [1.0.1](https://github.com/rackrot/pi-tools/compare/pi-mcp-templates-v1.0.0...pi-mcp-templates-v1.0.1) (2026-11-28)
 
 
