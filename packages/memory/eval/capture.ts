@@ -3,22 +3,26 @@
  * reports which cases kept what they should and invented nothing they should not.
  *
  *   node eval/capture.ts --base-url https://openrouter.ai/api/v1 --model <id> --api-key-env KEY
+ *   node eval/capture.ts --pi --model anthropic/claude-haiku-5-5
  */
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { CAPTURE_SYSTEM, capturePrompt, parseProposals } from "../src/capture.ts";
 import { transcriptOf } from "../src/digest.ts";
+import { chat } from "./chat.ts";
 
 const { values: a } = parseArgs({
 	options: {
 		"base-url": { type: "string" },
 		model: { type: "string" },
 		"api-key-env": { type: "string" },
+		pi: { type: "boolean" },
 		max: { type: "string", default: "3" },
 	},
 });
-if (!a["base-url"] || !a.model) throw new Error("--base-url and --model are required");
-const key = a["api-key-env"] ? process.env[a["api-key-env"]] : undefined;
+if (!a.model || (!a.pi && !a["base-url"]))
+	throw new Error("--model and either --base-url or --pi are required");
+const backend = { baseUrl: a["base-url"], model: a.model, apiKeyEnv: a["api-key-env"], pi: a.pi };
 const max = Number(a.max);
 
 interface Case {
@@ -31,28 +35,6 @@ interface Case {
 const cases = JSON.parse(
 	readFileSync(new URL("./capture.json", import.meta.url), "utf8"),
 ) as Case[];
-
-async function chat(system: string, prompt: string): Promise<string> {
-	const res = await fetch(`${a["base-url"]?.replace(/\/+$/, "")}/chat/completions`, {
-		method: "POST",
-		headers: {
-			"content-type": "application/json",
-			...(key ? { authorization: `Bearer ${key}` } : {}),
-		},
-		body: JSON.stringify({
-			model: a.model,
-			temperature: 0,
-			messages: [
-				{ role: "system", content: system },
-				{ role: "user", content: prompt },
-			],
-		}),
-		signal: AbortSignal.timeout(90_000),
-	});
-	if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-	const j = (await res.json()) as { choices: { message: { content: string } }[] };
-	return j.choices[0].message.content;
-}
 
 let pass = 0;
 let hardPass = 0;
@@ -67,6 +49,7 @@ for (const c of cases) {
 	let problem = "";
 	try {
 		const reply = await chat(
+			backend,
 			CAPTURE_SYSTEM(max),
 			capturePrompt(c.existing, transcriptOf(entries).text),
 		);
@@ -95,7 +78,7 @@ for (const c of cases) {
 		if (!fails.length) hardPass++;
 	}
 	console.log(
-		`${fails.length ? "FAIL" : "ok  "} ${c.hard ? "[hard] " : ""}${c.id}${fails.length ? `: ${fails.join("; ")}` : ""}`,
+		`${problem ? "ERR " : fails.length ? "FAIL" : "ok  "} ${c.hard ? "[hard] " : ""}${c.id}${fails.length ? `: ${fails.join("; ")}` : ""}`,
 	);
 }
 console.log(`\n${pass}/${cases.length} passed; hard ${hardPass}/${hardTotal}`);
