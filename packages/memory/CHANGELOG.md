@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v1.2.1...pi-memory-v1.3.0) (2026-11-29)
+
+
+### Features
+
+* **memory:** background consolidation of the vault, with review validation ([09081f8](https://github.com/rackrot/pi-tools/commit/09081f81d597c9612a57b7abf9c964d02e0d526c))
+
 ## [1.2.1](https://github.com/rackrot/pi-tools/compare/pi-memory-v1.2.0...pi-memory-v1.2.1) (2026-11-29)
 
 
