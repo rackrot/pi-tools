@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.4](https://github.com/rackrot/pi-tools/compare/pi-skill-index-v0.3.3...pi-skill-index-v0.3.4) (2026-11-29)
+
+
+### Miscellaneous Chores
+
+* require node &gt;=24 in memory, skill-index and mcp-templates ([6634a17](https://github.com/rackrot/pi-tools/commit/6634a17bebb2141c69d3ba14d82790ee88b76a75))
+
 ## [0.3.3](https://github.com/rackrot/pi-tools/compare/pi-skill-index-v0.3.2...pi-skill-index-v0.3.3) (2026-11-28)
 
 
