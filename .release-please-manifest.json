@@ -1,5 +1,5 @@
 {
-	"packages/agents": "0.5.1",
+	"packages/agents": "0.6.0",
 	"packages/core": "0.6.0",
 	"packages/model-aliases": "0.2.2",
 	"packages/skill-index": "0.3.4",
