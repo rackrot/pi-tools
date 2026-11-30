@@ -1,7 +1,7 @@
 ---
 name: value-noindex-robots-canonical
 description: "Value case. Combining robots.txt Disallow with noindex, and canonical with noindex, is contradictory; robots.txt blocks crawling not indexing."
-tags: [value]
+tags: [value, normal]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

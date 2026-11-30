@@ -1,7 +1,7 @@
 ---
 name: route-implicit-what-to-write
 description: "Routing, implicit. Deciding what to write about and merging overlapping posts routes to seo-content without the word SEO or keyword."
-tags: [routing]
+tags: [routing, normal]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

@@ -1,7 +1,8 @@
 ---
 name: route-negative-known-redirect-symptom
 description: "Near miss: a known symptom (redirect chain and canonical conflict after a migration) goes to seo-technical, not a whole-site review."
-tags: [routing]
+tags: [routing, normal]
+plugins: [seo-audit, seo-technical]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

@@ -1,7 +1,7 @@
 ---
 name: route-implicit-local-map-pack
 description: "Routing, implicit. A dentist not showing up in the maps results and with review and listing inconsistencies routes to the seo router (local guidance lives in its references)."
-tags: [routing]
+tags: [routing, normal]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

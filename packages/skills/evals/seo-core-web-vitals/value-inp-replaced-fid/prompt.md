@@ -1,7 +1,7 @@
 ---
 name: value-inp-replaced-fid
 description: "Value case. INP replaced FID in March 2024, good thresholds, and the 75th percentile; the bare model often still lists FID."
-tags: [value]
+tags: [value, normal]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

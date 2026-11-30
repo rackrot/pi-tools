@@ -1,7 +1,8 @@
 ---
 name: route-negative-pages-at-scale
 description: "Near miss: generating thousands of city pages from a dataset belongs to seo-programmatic, not seo-content."
-tags: [routing]
+tags: [routing, normal]
+plugins: [seo-content, seo-programmatic]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

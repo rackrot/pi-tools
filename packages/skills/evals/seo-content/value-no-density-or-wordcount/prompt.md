@@ -1,7 +1,7 @@
 ---
 name: value-no-density-or-wordcount
 description: "Value case. Keyword density targets, fixed word counts and LSI keywords are not documented requirements; one primary intent per page is the rule."
-tags: [value]
+tags: [value, normal]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

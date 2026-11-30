@@ -1,7 +1,7 @@
 ---
 name: value-evidence-labels
 description: "Value case. Audit findings labelled confirmed, likely or unverified per the evidence rules: curl cannot see JS-injected JSON-LD, sample counts are not site counts, and missing access means unverified."
-tags: [value]
+tags: [value, normal]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

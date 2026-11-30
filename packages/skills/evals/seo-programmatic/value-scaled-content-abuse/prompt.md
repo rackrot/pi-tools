@@ -1,7 +1,7 @@
 ---
 name: value-scaled-content-abuse
 description: "Value case. Google scaled content abuse is about value to users, not automation; swapped-word pages and synonym spinning are at risk, unique maintained data is fine."
-tags: [value]
+tags: [value, normal]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

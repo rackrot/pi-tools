@@ -1,7 +1,7 @@
 ---
 name: route-implicit-domain-move
 description: "Routing, implicit. Planning a domain move with redirects and hreflang routes to seo-technical without naming robots, canonical or technical SEO."
-tags: [routing]
+tags: [routing, normal]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

@@ -1,7 +1,8 @@
 ---
 name: route-negative-organization-jsonld
 description: "Near miss: writing Organization JSON-LD with logo and sameAs belongs to seo-schema, not seo-geo."
-tags: [routing]
+tags: [routing, normal]
+plugins: [seo-geo, seo-schema]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

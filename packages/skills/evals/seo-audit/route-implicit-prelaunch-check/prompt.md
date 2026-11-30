@@ -1,7 +1,7 @@
 ---
 name: route-implicit-prelaunch-check
 description: "Routing, implicit. A pre-launch once-over of a whole site with a request for what to fix first routes to seo-audit without the word audit."
-tags: [routing]
+tags: [routing, normal]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

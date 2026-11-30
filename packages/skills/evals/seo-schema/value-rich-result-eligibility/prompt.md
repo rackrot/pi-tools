@@ -1,7 +1,7 @@
 ---
 name: value-rich-result-eligibility
 description: "Value case. Which markup still earns a Google rich result; FAQ and HowTo no longer do and self-serving reviews are not eligible."
-tags: [value]
+tags: [value, normal]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

@@ -1,7 +1,7 @@
 ---
 name: route-implicit-sluggish-pages
 description: "Routing, implicit. Slow, laggy pages with poor field scores route to seo-core-web-vitals without naming the metrics."
-tags: [routing]
+tags: [routing, normal]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

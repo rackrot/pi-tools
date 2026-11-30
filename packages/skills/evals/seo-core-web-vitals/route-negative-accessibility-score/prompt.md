@@ -1,7 +1,8 @@
 ---
 name: route-negative-accessibility-score
 description: "Near miss: general accessibility review of a page is explicitly out of scope for seo-core-web-vitals and belongs to accessibility-review."
-tags: [routing]
+tags: [routing, normal]
+plugins: [seo-core-web-vitals, accessibility-review]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

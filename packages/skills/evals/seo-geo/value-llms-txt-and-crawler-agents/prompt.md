@@ -1,7 +1,7 @@
 ---
 name: value-llms-txt-and-crawler-agents
 description: "Value case. Google Search does not use llms.txt; per-agent robots.txt purposes (OAI-SearchBot search vs GPTBot training, Google-Extended not a Search signal) and group specificity."
-tags: [value]
+tags: [value, normal]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

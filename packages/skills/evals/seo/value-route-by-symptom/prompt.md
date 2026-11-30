@@ -1,7 +1,7 @@
 ---
 name: value-route-by-symptom
 description: "Value case. Each SEO request mapped to the skill or reference the router names for it; a bare model invents its own taxonomy."
-tags: [value]
+tags: [value, normal]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

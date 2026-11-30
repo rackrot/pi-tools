@@ -1,7 +1,7 @@
 ---
 name: route-implicit-chatgpt-mention
 description: "Routing, implicit. Getting recommended by ChatGPT and deciding whether to let AI crawlers in routes to seo-geo without the terms GEO or AI search optimisation."
-tags: [routing]
+tags: [routing, normal]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

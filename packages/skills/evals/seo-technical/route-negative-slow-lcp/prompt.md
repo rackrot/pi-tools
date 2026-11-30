@@ -1,7 +1,8 @@
 ---
 name: route-negative-slow-lcp
 description: "Near miss: slow LCP and INP scores belong to seo-core-web-vitals, not seo-technical."
-tags: [routing]
+tags: [routing, normal]
+plugins: [seo-technical, seo-core-web-vitals]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]

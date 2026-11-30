@@ -1,7 +1,8 @@
 ---
 name: route-negative-slow-pages
 description: "Near miss: a request about slow pages and LCP/INP scores belongs to seo-core-web-vitals, not the seo router."
-tags: [routing]
+tags: [routing, normal]
+plugins: [seo, seo-core-web-vitals]
 runs: 3
 max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
