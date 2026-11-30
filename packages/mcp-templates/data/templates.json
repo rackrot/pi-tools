@@ -24,6 +24,16 @@
 		"source": "https://github.com/upstash/context7"
 	},
 	{
+		"id": "grep-app",
+		"description": "Search code across a million public GitHub repositories with grep.app (anonymous)",
+		"tags": ["code-search", "docs"],
+		"entry": {
+			"url": "https://mcp.grep.app"
+		},
+		"auth": "none",
+		"source": "https://grep.app"
+	},
+	{
 		"id": "playwright",
 		"description": "Browser automation through Playwright accessibility snapshots",
 		"tags": ["browser", "testing"],
@@ -227,5 +237,135 @@
 		},
 		"auth": "oauth",
 		"source": "https://github.com/atlassian/atlassian-mcp-server"
+	},
+	{
+		"id": "aws-mcp",
+		"description": "AWS-managed MCP server (preview): AWS APIs, sandboxed scripts and live documentation search",
+		"tags": ["cloud", "aws"],
+		"entry": {
+			"command": "uvx",
+			"args": ["mcp-proxy-for-aws-cli@latest", "https://aws-mcp.us-east-1.api.aws/mcp"]
+		},
+		"auth": "none",
+		"requires": [
+			"uv",
+			"AWS credentials come from the default AWS chain (AWS_PROFILE, SSO, env vars); none are written to the entry; documentation search works without credentials",
+			"The service endpoint is us-east-1; append `--metadata AWS_REGION=<region>` to args to default API calls to another Region",
+			"If you sign in with a named profile, set AWS_MCP_PROXY_PROFILES=<profile> in the entry env (the default profile is used otherwise)"
+		],
+		"source": "https://github.com/aws/agent-toolkit-for-aws"
+	},
+	{
+		"id": "aws-knowledge",
+		"description": "AWS documentation, API references, What's New posts and architectural guidance through the hosted server (anonymous, rate limited)",
+		"tags": ["docs", "aws"],
+		"entry": {
+			"url": "https://knowledge-mcp.global.api.aws"
+		},
+		"auth": "none",
+		"source": "https://github.com/awslabs/mcp/tree/main/src/aws-knowledge-mcp-server"
+	},
+	{
+		"id": "aws-documentation",
+		"description": "Search and read AWS documentation pages as markdown (local server)",
+		"tags": ["docs", "aws"],
+		"entry": {
+			"command": "uvx",
+			"args": ["awslabs.aws-documentation-mcp-server@latest"],
+			"env": {
+				"FASTMCP_LOG_LEVEL": "ERROR"
+			}
+		},
+		"auth": "none",
+		"requires": ["uv (Python 3.10+)"],
+		"source": "https://github.com/awslabs/mcp/tree/main/src/aws-documentation-mcp-server"
+	},
+	{
+		"id": "aws-iac",
+		"description": "CloudFormation and CDK documentation, template validation (cfn-lint, cfn-guard) and deployment troubleshooting",
+		"tags": ["cloud", "aws", "iac"],
+		"entry": {
+			"command": "uvx",
+			"args": ["awslabs.aws-iac-mcp-server@latest"],
+			"env": {
+				"FASTMCP_LOG_LEVEL": "ERROR"
+			}
+		},
+		"auth": "none",
+		"requires": [
+			"uv (Python 3.10+)",
+			"AWS credentials come from the default AWS chain (AWS_PROFILE, SSO, env vars); none are written to the entry"
+		],
+		"source": "https://github.com/awslabs/mcp/tree/main/src/aws-iac-mcp-server"
+	},
+	{
+		"id": "aws-cloudwatch",
+		"description": "CloudWatch metrics, alarms and Logs Insights for operational troubleshooting",
+		"tags": ["observability", "aws"],
+		"entry": {
+			"command": "uvx",
+			"args": ["awslabs.cloudwatch-mcp-server@latest"],
+			"env": {
+				"FASTMCP_LOG_LEVEL": "ERROR"
+			}
+		},
+		"auth": "none",
+		"requires": [
+			"uv (Python 3.10+)",
+			"AWS credentials come from the default AWS chain (AWS_PROFILE, SSO, env vars); none are written to the entry"
+		],
+		"source": "https://github.com/awslabs/mcp/tree/main/src/cloudwatch-mcp-server"
+	},
+	{
+		"id": "aws-pricing",
+		"description": "AWS service pricing lookups and cost estimates for planning",
+		"tags": ["cloud", "aws", "cost"],
+		"entry": {
+			"command": "uvx",
+			"args": ["awslabs.aws-pricing-mcp-server@latest"],
+			"env": {
+				"FASTMCP_LOG_LEVEL": "ERROR"
+			}
+		},
+		"auth": "none",
+		"requires": [
+			"uv (Python 3.10+)",
+			"AWS credentials come from the default AWS chain (AWS_PROFILE, SSO, env vars); none are written to the entry"
+		],
+		"source": "https://github.com/awslabs/mcp/tree/main/src/aws-pricing-mcp-server"
+	},
+	{
+		"id": "aws-billing",
+		"description": "Cost Explorer, Budgets, cost optimization recommendations and billing data",
+		"tags": ["cloud", "aws", "cost"],
+		"entry": {
+			"command": "uvx",
+			"args": ["awslabs.billing-cost-management-mcp-server@latest"],
+			"env": {
+				"FASTMCP_LOG_LEVEL": "ERROR"
+			}
+		},
+		"auth": "none",
+		"requires": [
+			"uv (Python 3.11+)",
+			"AWS credentials come from the default AWS chain (AWS_PROFILE, SSO, env vars); none are written to the entry"
+		],
+		"source": "https://github.com/awslabs/mcp/tree/main/src/billing-cost-management-mcp-server"
+	},
+	{
+		"id": "codebase-memory",
+		"description": "Local code knowledge graph: structure, call tracing, impact analysis and semantic search across a repository",
+		"tags": ["code-search", "code-graph"],
+		"entry": {
+			"command": "npx",
+			"args": ["-y", "codebase-memory-mcp@latest"]
+		},
+		"auth": "none",
+		"requires": [
+			"Node.js with npm (the npm package downloads and checksum-verifies the native binary on first start; macOS, Linux and Windows)",
+			"Alternative: install the binary with the project's install script and set `command` to its path",
+			"Index a repository once with the index_repository tool; run `codebase-memory-mcp install` separately if you also want its skills and hooks for supported clients"
+		],
+		"source": "https://github.com/DeusData/codebase-memory-mcp"
 	}
 ]
