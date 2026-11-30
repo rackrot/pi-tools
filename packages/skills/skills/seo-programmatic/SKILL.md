@@ -34,8 +34,10 @@ Stop and report instead of generating when: pages would have no unique data, the
 ```markdown
 **Programmatic plan: <pattern>**
 Demand evidence: <>. Data source and licence: <>. Unique value per page: <>.
+Pages excluded: <rule for which records get no page, e.g. "towns with fewer than 2 shops get no page", and where they go instead>.
 Gate results: <n sampled, n failing, why>.
-Rollout: <batches, indexing criteria, stop conditions>.
+Rollout: <batches, indexing criteria>.
+**Stop conditions**: <measurable triggers to pause or stop expansion>.
 Risks: <>.
 ```
 

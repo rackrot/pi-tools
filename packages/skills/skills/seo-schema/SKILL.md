@@ -29,7 +29,8 @@ Markup describes what is already visible on the page. Its value is eligibility f
 ```markdown
 **Schema: <scope>**
 Existing: <URL -> types, rendered or raw>. 
-1. **<Issue / addition>** URL: <>. Type: <>. Evidence: <>. Change: <JSON-LD or diff>. Source of every value: <page element / person-supplied>.
+1. **<Issue / addition>** URL: <>. Type: <>. Evidence: <>. Change: <JSON-LD or diff>.
+   **Source of every value**: <each property -> visible page element / person-supplied>. Required, even for a plan.
 **Unverified values omitted**: <list>
 **Validation**: <tool, result, date>
 ```
