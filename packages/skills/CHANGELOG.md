@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/rackrot/pi-tools/compare/pi-skills-v0.2.1...pi-skills-v0.3.0) (2026-11-30)
+
+
+### Features
+
+* **skills:** add SEO suite (8 skills with references and evals) ([dfe0e74](https://github.com/rackrot/pi-tools/commit/dfe0e74ca00f49ef0b87830c0b435d714b699b25))
+
 ## [0.2.1](https://github.com/rackrot/pi-tools/compare/pi-skills-v0.2.0...pi-skills-v0.2.1) (2026-11-29)
 
 
