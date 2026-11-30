@@ -105,17 +105,6 @@
 		"source": "https://github.com/getsentry/sentry-mcp"
 	},
 	{
-		"id": "supabase",
-		"description": "Supabase projects, SQL, migrations and docs through the hosted server (many tools, deferred)",
-		"tags": ["db", "backend"],
-		"entry": {
-			"url": "https://mcp.supabase.com/mcp",
-			"exposure": "deferred"
-		},
-		"auth": "oauth",
-		"source": "https://github.com/supabase-community/supabase-mcp"
-	},
-	{
 		"id": "linear",
 		"description": "Linear issues, projects and documents through the hosted server",
 		"tags": ["issues"],
@@ -158,18 +147,6 @@
 		"source": "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem"
 	},
 	{
-		"id": "memory",
-		"description": "Knowledge-graph persistent memory",
-		"tags": ["memory"],
-		"entry": {
-			"command": "npx",
-			"args": ["-y", "@modelcontextprotocol/server-memory"]
-		},
-		"auth": "none",
-		"requires": ["Node.js 24+"],
-		"source": "https://github.com/modelcontextprotocol/servers/tree/main/src/memory"
-	},
-	{
 		"id": "sequential-thinking",
 		"description": "Structured step-by-step reasoning scratchpad",
 		"tags": ["reasoning"],
@@ -180,18 +157,6 @@
 		"auth": "none",
 		"requires": ["Node.js 24+"],
 		"source": "https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking"
-	},
-	{
-		"id": "fetch",
-		"description": "Fetch web pages and convert them to Markdown",
-		"tags": ["web", "docs"],
-		"entry": {
-			"command": "uvx",
-			"args": ["mcp-server-fetch"]
-		},
-		"auth": "none",
-		"requires": ["uv"],
-		"source": "https://github.com/modelcontextprotocol/servers/tree/main/src/fetch"
 	},
 	{
 		"id": "git",
@@ -252,16 +217,6 @@
 		},
 		"auth": "oauth",
 		"source": "https://github.com/cloudflare/mcp"
-	},
-	{
-		"id": "figma",
-		"description": "Figma designs and Code Connect through the hosted server",
-		"tags": ["design"],
-		"entry": {
-			"url": "https://mcp.figma.com/mcp"
-		},
-		"auth": "oauth",
-		"source": "https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/"
 	},
 	{
 		"id": "atlassian",
