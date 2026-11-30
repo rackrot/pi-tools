@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.5.1...pi-agents-v0.6.0) (2026-11-30)
+
+
+### Features
+
+* **agents:** main-thread-first delegation policy; full maintenance criteria in dependency-auditor ([8dfc073](https://github.com/rackrot/pi-tools/commit/8dfc07335deb1eb474115250c69cf84978124edd))
+* **agents:** resume-over-respawn, downstream-use briefs, retry and strict-mode rules in orchestration prompts ([fa82611](https://github.com/rackrot/pi-tools/commit/fa82611acd34fc200012b80cefd1755f58c1b80f))
+
 ## [0.5.1](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.5.0...pi-agents-v0.5.1) (2026-11-28)
 
 
