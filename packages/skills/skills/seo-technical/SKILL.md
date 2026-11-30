@@ -1,6 +1,6 @@
 ---
 name: seo-technical
-description: "Diagnoses and fixes technical search problems: robots.txt, XML sitemaps, canonical tags, redirects and status codes, noindex, hreflang, JavaScript rendering, pagination, image indexing, HTTPS and security headers, and site migrations. Use when pages are not crawled or indexed, Search Console shows \"crawled - not indexed\", \"duplicate without user-selected canonical\" or soft 404, a redirect or domain migration is planned, hreflang is misbehaving, or a JavaScript site is not showing content to crawlers. Not for a whole-site review with no known symptom (seo-audit), speed metrics (seo-core-web-vitals), structured data (seo-schema) or content strategy (seo-content)."
+description: "Diagnoses and fixes technical search problems: robots.txt, XML sitemaps, canonical tags, redirects and status codes, noindex, hreflang, JavaScript rendering, pagination, image indexing, HTTPS and security headers, and site migrations. Use when pages are not crawled or indexed, Search Console shows \"crawled - not indexed\", \"Page with redirect\", \"duplicate without user-selected canonical\", \"Duplicate, Google chose a different canonical\" or soft 404, a redirect or domain migration is planned, hreflang is misbehaving, or a JavaScript site is not showing content to crawlers. Not for a whole-site review with no known symptom (seo-audit), speed metrics (seo-core-web-vitals), structured data (seo-schema) or content strategy (seo-content)."
 ---
 
 # Technical SEO

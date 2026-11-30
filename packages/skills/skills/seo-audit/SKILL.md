@@ -1,6 +1,6 @@
 ---
 name: seo-audit
-description: "Audits a whole site or a single page for search problems across crawling, indexing, on-page elements, content and internal links, and returns a fix list ranked by impact, read-only until asked to change anything. Use when someone asks to audit, review or health-check a site's SEO, asks why a page or site is not ranking or not indexed, wants a pre-launch or post-migration SEO check, or asks what to fix first. Cites a URL or export for every finding. Not for deep fixes to robots, canonicals, redirects or hreflang (seo-technical), Core Web Vitals (seo-core-web-vitals), JSON-LD (seo-schema), keyword and content strategy (seo-content), templated pages (seo-programmatic) or AI-search visibility (seo-geo)."
+description: "Audits a whole site or a single page for search problems across crawling, indexing, on-page elements, content and internal links, and returns a fix list ranked by impact, read-only until asked to change anything. Use when someone asks to audit, review or health-check a site's SEO, asks why a page or site is not ranking or not indexed, wants a pre-launch or post-migration SEO check or a once-over before a relaunch, or asks what to fix first, even when no file or export is supplied. Cites a URL or export for every finding. Not for deep fixes to robots, canonicals, redirects or hreflang (seo-technical), Core Web Vitals (seo-core-web-vitals), JSON-LD (seo-schema), keyword and content strategy (seo-content), templated pages (seo-programmatic) or AI-search visibility (seo-geo)."
 ---
 
 # SEO audit

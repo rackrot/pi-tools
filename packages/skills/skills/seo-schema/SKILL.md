@@ -1,6 +1,6 @@
 ---
 name: seo-schema
-description: "Audits existing JSON-LD structured data and generates new schema.org markup from verified facts only, checking which types still earn Google rich results, validating with the Rich Results Test and Schema Markup Validator. Use when someone asks to add, fix or review schema, structured data, JSON-LD or rich results, sees Search Console enhancement errors, or asks whether FAQ, HowTo, review stars, product or organisation markup is still worthwhile. Never invents ratings, prices or reviews. Not for general site review (seo-audit), rendering or indexing problems (seo-technical) or content strategy (seo-content)."
+description: "Audits existing JSON-LD structured data and generates new schema.org markup from verified facts only, checking which types still earn Google rich results, validating with the Rich Results Test and Schema Markup Validator. Use when someone asks to add, fix or review schema, structured data, JSON-LD or rich results, wants star ratings, prices or other extras to show in the Google listing, sees Search Console enhancement errors, or asks whether FAQ, HowTo, review stars, product or organisation markup is still worthwhile. Never invents ratings, prices or reviews. Not for general site review (seo-audit), rendering or indexing problems (seo-technical) or content strategy (seo-content)."
 ---
 
 # Schema / structured data
