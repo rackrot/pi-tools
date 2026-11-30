@@ -84,6 +84,27 @@
 		"source": "https://github.com/getsentry/sentry-mcp"
 	},
 	{
+		"id": "sentry-selfhosted",
+		"description": "Sentry issues and events for a self-hosted instance, through the Sentry CLI's stdio server",
+		"tags": ["errors", "observability"],
+		"entry": {
+			"command": "sentry",
+			"args": ["mcp"],
+			"env": {
+				"SENTRY_HOST": "${SENTRY_HOST}"
+			}
+		},
+		"auth": "env",
+		"secrets": ["SENTRY_HOST"],
+		"requires": [
+			"Sentry CLI (https://cli.sentry.dev/getting-started/), then `sentry auth login --url https://<host>` once; the MCP entry reuses that login",
+			"SENTRY_HOST is your hostname without scheme (sentry.example.com); for plain-HTTP internal installs set SENTRY_URL=http://host:port instead",
+			"Optional: SENTRY_AUTH_TOKEN in the environment overrides the stored login",
+			"Seer is not part of self-hosted Sentry and is left out unless the host is sentry.io"
+		],
+		"source": "https://github.com/getsentry/sentry-mcp"
+	},
+	{
 		"id": "supabase",
 		"description": "Supabase projects, SQL, migrations and docs through the hosted server (many tools, deferred)",
 		"tags": ["db", "backend"],
