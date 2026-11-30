@@ -161,7 +161,7 @@ config, or use `/rackrot-config orchestration` (Tab switches global/project):
 | Level           | Behaviour                                                                          |
 | --------------- | ---------------------------------------------------------------------------------- |
 | `off` (default) | Nothing.                                                                           |
-| `lean`          | Delegate only bulk work (broad searches, logs, test output) to keep context clean. |
+| `lean`          | Main thread by default; delegate only for parallelism, output volume or isolation. |
 | `delegate`      | Prefer subagents for self-contained multi-step tasks.                              |
 | `orchestrator`  | Plan, delegate, verify; do work yourself only when clearly cheaper.                |
 | `strict`        | Main session only orchestrates: `deniedTools` are hidden and calls are blocked.    |
