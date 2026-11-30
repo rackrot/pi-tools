@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/rackrot/pi-tools/compare/pi-mcp-templates-v1.0.3...pi-mcp-templates-v1.1.0) (2026-11-30)
+
+
+### Features
+
+* **mcp-templates:** add grep-app, AWS servers and codebase-memory ([92753db](https://github.com/rackrot/pi-tools/commit/92753dbaf627562da5ce6f1ac21faecc2a61a510))
+* **mcp-templates:** add sentry-selfhosted using the Sentry CLI's stdio server ([194cb7f](https://github.com/rackrot/pi-tools/commit/194cb7f8a854ecf363c45e0cc2e97e68ee68dab3))
+
+
+### Miscellaneous Chores
+
+* **mcp-templates:** remove supabase, memory, figma and fetch templates ([29d0bc8](https://github.com/rackrot/pi-tools/commit/29d0bc8156ffe3024b1108fe12e3eebdbd7375bf))
+
 ## [1.0.3](https://github.com/rackrot/pi-tools/compare/pi-mcp-templates-v1.0.2...pi-mcp-templates-v1.0.3) (2026-11-29)
 
 
