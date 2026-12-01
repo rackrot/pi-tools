@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.6.0...pi-core-v0.7.0) (2026-12-01)
+
+
+### Features
+
+* **core:** local usage log in sqlite with /usage report ([1bd0396](https://github.com/rackrot/pi-tools/commit/1bd0396282f809e9e8e1155f12801297afe20723))
+
 ## [0.6.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.5.0...pi-core-v0.6.0) (2026-11-28)
 
 
