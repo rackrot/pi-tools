@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/rackrot/pi-tools/compare/pi-forgejo-mcp-v0.3.0...pi-forgejo-mcp-v0.3.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** make pi-core a wildcard peer dependency ([d1d309a](https://github.com/rackrot/pi-tools/commit/d1d309afead19aca5094e5c9825ad0353b8d6d22))
+
 ## [0.3.0](https://github.com/rackrot/pi-tools/compare/pi-forgejo-mcp-v0.2.1...pi-forgejo-mcp-v0.3.0) (2026-11-27)
 
 
