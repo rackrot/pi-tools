@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/rackrot/pi-tools/compare/pi-model-aliases-v0.2.2...pi-model-aliases-v0.3.0) (2026-12-01)
+
+
+### Features
+
+* record skill_search offers, memory searches and alias failovers in the usage log ([b8ae670](https://github.com/rackrot/pi-tools/commit/b8ae670ef609da4692334d7cd19f617ac4dccc5d))
+
 ## [0.2.2](https://github.com/rackrot/pi-tools/compare/pi-model-aliases-v0.2.1...pi-model-aliases-v0.2.2) (2026-11-28)
 
 
