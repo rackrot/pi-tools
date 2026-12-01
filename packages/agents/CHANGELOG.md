@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.7.0](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.6.0...pi-agents-v0.7.0) (2026-12-01)
+
+
+### Features
+
+* **agents:** register agents and workflows in the usage catalog ([ed2267c](https://github.com/rackrot/pi-tools/commit/ed2267ccbb11d4fbb7e0e90368c56ce6da7f67b2))
+
+
+### Bug Fixes
+
+* **deps:** make pi-core a wildcard peer dependency ([d1d309a](https://github.com/rackrot/pi-tools/commit/d1d309afead19aca5094e5c9825ad0353b8d6d22))
+
+
+### Documentation
+
+* **model-aliases:** name Claude aliases with family and version ([d818ae2](https://github.com/rackrot/pi-tools/commit/d818ae27a36350b6eb35fc1f01e3e7f3b8bf9014))
+
 ## [0.6.0](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.5.1...pi-agents-v0.6.0) (2026-11-30)
 
 
