@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.1](https://github.com/rackrot/pi-tools/compare/pi-model-aliases-v0.3.0...pi-model-aliases-v0.3.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** make pi-core a wildcard peer dependency ([d1d309a](https://github.com/rackrot/pi-tools/commit/d1d309afead19aca5094e5c9825ad0353b8d6d22))
+
+
+### Documentation
+
+* **model-aliases:** name Claude aliases with family and version ([d818ae2](https://github.com/rackrot/pi-tools/commit/d818ae27a36350b6eb35fc1f01e3e7f3b8bf9014))
+
 ## [0.3.0](https://github.com/rackrot/pi-tools/compare/pi-model-aliases-v0.2.2...pi-model-aliases-v0.3.0) (2026-12-01)
 
 
