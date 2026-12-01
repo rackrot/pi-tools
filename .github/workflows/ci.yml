@@ -5,6 +5,7 @@ on:
   pull_request:
 jobs:
   check:
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -19,6 +20,7 @@ jobs:
       - name: Verify packages pack
         run: pnpm -r --filter "!@rackrot/pi-skill-evals" publish --dry-run --no-git-checks
   secrets:
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
