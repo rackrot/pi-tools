@@ -8,10 +8,10 @@ cd packages/skill-evals
 node src/cli.ts ../skills/evals --skills-dir ../skills/skills --list          # free: load and list cases
 node src/cli.ts ../skills/evals --skills-dir ../skills/skills \
   --skill doubt-review --runs 1 --ablation none \
-  --model alias/claude-haiku -e ../model-aliases/src/index.ts                 # routing check
+  --model alias/claude-haiku-5-5 -e ../model-aliases/src/index.ts                 # routing check
 node src/cli.ts ../skills/evals --skills-dir ../skills/skills \
   --case 'ux-copy/*' --runs 1 --scaffold --allow-tools Write,Edit \
-  --model alias/claude-sonnet -e ../model-aliases/src/index.ts                # outcome, with and without the skill
+  --model alias/claude-sonnet-5-5 -e ../model-aliases/src/index.ts                # outcome, with and without the skill
 ```
 
 `-e` loads an extension into every run; use it for whatever provides your model (here, the alias

@@ -18,7 +18,7 @@ Runs claude plugin eval style cases (prompt.md + graders/) against pi. Every run
   --skill <name>         only cases testing this skill; repeatable
   --runs <n>             runs per case per arm (default: case runs, else 3)
   -j <n>                 parallel runs (default 1)
-  --model <pattern>      agent model, e.g. alias/claude-sonnet
+  --model <pattern>      agent model, e.g. alias/claude-sonnet-5-5
   --judge-model <p>      judge model for llm graders (default: --model)
   -e <path>              extension to load in every run, e.g. model-aliases (repeatable)
   --ablation <mode>      with-without (default) | none
