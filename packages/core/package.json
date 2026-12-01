@@ -20,6 +20,7 @@
 		"./model-call": "./src/model-call.ts",
 		"./retrieval": "./src/retrieval.ts",
 		"./decision": "./src/decision.ts",
+		"./usage": "./src/usage/db.ts",
 		"./thinking-binding": "./src/thinking-binding/binding.ts"
 	},
 	"scripts": {

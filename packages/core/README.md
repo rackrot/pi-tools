@@ -70,3 +70,21 @@ Put code here only when two or more packages need it.
 `@rackrot/pi-core/decision` holds the System One client shared by pi-skill-index and pi-memory: `createDecider(cfg, { typesafe, laya })` returns `ask(state, questions)` with a yes-probability per question. The calling package depends on `@typesafe-ai/sdk` (and optionally `@receptron/laya`) and passes loaders, like the transformers loader above.
 
 > Published with `pnpm publish` so the `workspace:` dependency ranges resolve to real versions; earlier releases were not installable from npm.
+
+## Usage log
+
+Records which tools, skills, agents and commands get used in `<agentDir>/rackrot/usage.sqlite`, so
+updates can follow data. Tables: `events` (what happened), `catalog` (what was available, so
+never-used items show up), `sessions`. It stores names, counts and timings only, never prompts,
+arguments, results or search queries. Events older than 365 days are pruned.
+
+- `/usage [days]` prints a report: per-kind counts, errors, p50/p95 duration, never-used items, and for
+  `skill_search` the skills offered versus loaded later in the same session.
+- Turn it off with `{"usage": {"enabled": false}}` in the rackrot config (or `/rackrot-config`).
+- Other packages record domain events with `record()` from `@rackrot/pi-core/usage`; it never throws.
+- Agents and workflows come from pi-subagents' `subagents:*` events (so workflow-spawned and scheduled
+  agents count too); `@rackrot/pi-agents` supplies their catalog. Each event is stored under the session
+  it fired in, so a subagent's own tool calls carry the subagent's session id.
+- Limits: a skill counts as loaded when its `SKILL.md` is read or `/skill:name` is typed, so a skill
+  applied from the prompt alone is not seen. Agents from other packages are catalogued only once they have
+  an override.

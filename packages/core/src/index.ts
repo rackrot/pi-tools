@@ -5,6 +5,7 @@ import { registerConfigCommand, registerConfigSection, registerInitCommand } fro
 import contextBar from "./context/bar.ts";
 import contextCommand from "./context/index.ts";
 import thinkingBinding from "./thinking-binding/index.ts";
+import usage from "./usage/index.ts";
 
 /**
  * Core rackrot extension: things we always want installed and enabled.
@@ -15,6 +16,7 @@ export default function (pi: ExtensionAPI) {
 	thinkingBinding(pi);
 	cacheTtl(pi);
 	codebaseMemory(pi);
+	usage(pi);
 	registerConfigSection({
 		id: "core",
 		label: "Core",
