@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0](https://github.com/rackrot/pi-tools/compare/pi-mcp-templates-v1.1.0...pi-mcp-templates-v1.2.0) (2026-12-01)
+
+
+### Features
+
+* add lightpanda MCP template and usage skills ([dcbf1e3](https://github.com/rackrot/pi-tools/commit/dcbf1e32ae25378ce3d454435a66b14050916e3d))
+
+
+### Bug Fixes
+
+* **deps:** make pi-core a wildcard peer dependency ([d1d309a](https://github.com/rackrot/pi-tools/commit/d1d309afead19aca5094e5c9825ad0353b8d6d22))
+
 ## [1.1.0](https://github.com/rackrot/pi-tools/compare/pi-mcp-templates-v1.0.3...pi-mcp-templates-v1.1.0) (2026-11-30)
 
 
