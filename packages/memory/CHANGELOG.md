@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v1.3.0...pi-memory-v1.4.0) (2026-12-01)
+
+
+### Features
+
+* record skill_search offers, memory searches and alias failovers in the usage log ([b8ae670](https://github.com/rackrot/pi-tools/commit/b8ae670ef609da4692334d7cd19f617ac4dccc5d))
+
+
+### Bug Fixes
+
+* **deps:** make pi-core a wildcard peer dependency ([d1d309a](https://github.com/rackrot/pi-tools/commit/d1d309afead19aca5094e5c9825ad0353b8d6d22))
+
 ## [1.3.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v1.2.1...pi-memory-v1.3.0) (2026-11-29)
 
 
