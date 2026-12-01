@@ -74,9 +74,9 @@ Add `agentOverrides` to `~/.pi/agent/rackrot/config.json(c)` or `.pi/rackrot.jso
 ```json
 {
 	"agentOverrides": {
-		"reviewer": { "model": "claude-opus", "thinking": "high" },
-		"test-runner": { "model": "claude-haiku", "maxTurns": 10 },
-		"Explore": { "model": "claude-haiku" }
+		"reviewer": { "model": "claude-opus-5-5", "thinking": "high" },
+		"test-runner": { "model": "claude-haiku-5-5", "maxTurns": 10 },
+		"Explore": { "model": "claude-haiku-5-5" }
 	}
 }
 ```
@@ -92,7 +92,7 @@ Add `agentOverrides` to `~/.pi/agent/rackrot/config.json(c)` or `.pi/rackrot.jso
 By default settings only fill what the caller left unset. To make settings win for an agent, set `lock`:
 
 ```json
-{ "agentOverrides": { "reviewer": { "model": "claude-opus", "lock": true } } }
+{ "agentOverrides": { "reviewer": { "model": "claude-opus-5-5", "lock": true } } }
 ```
 
 or, in a custom agent file's frontmatter (`.pi/agents/`, `.agents/agents/` or `~/.pi/agent/agents/`):

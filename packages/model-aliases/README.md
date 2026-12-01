@@ -43,6 +43,14 @@ pi install npm:@rackrot/pi-model-aliases
 - State is stored in `<agent dir>/model-aliases-state.json`.
 - Transient errors (overloaded, plain 429) are left to pi's normal retry and do not mark an entry exhausted.
 
+## Claude aliases and Magic Context
+
+Magic Context detects Anthropic's prefix-bound thinking models (fable 5.1/5.2, mythos 5.1/5.2, opus 5.5,
+sonnet 5.5, haiku 5.5) by testing the selected model's id for a family and version. An alias reports
+its own id, not the model that serves it, so `claude-sonnet` is not recognised and Magic Context skips
+its thinking-block handling, which can cause "latest assistant message cannot be modified" errors.
+Name Claude aliases with the family and version, for example `claude-sonnet-5-5`, so the id matches.
+
 ## Commands
 
 - `/model-alias` shows each alias, its active entry (▶), and exhaustion deadlines.
