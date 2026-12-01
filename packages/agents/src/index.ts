@@ -2,6 +2,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { registerConfigSection } from "@rackrot/pi-core/config-ui";
+import { registerCatalogSource } from "@rackrot/pi-core/usage";
+import { usageCatalog } from "./catalog.ts";
 import {
 	applyTuning,
 	configuredNames,
@@ -40,6 +42,15 @@ const lockDirs = (agentDir: string, cwd: string) => [
  */
 export default function (pi: ExtensionAPI) {
 	orchestration(pi);
+
+	registerCatalogSource((cwd) =>
+		usageCatalog(
+			PACKAGE_DIR,
+			getAgentDir(),
+			cwd,
+			configuredNames(loadLayers(PACKAGE_DIR, getAgentDir(), cwd)),
+		),
+	);
 
 	const agentLocked = (name: string, layers: Overrides[], cwd: string) => {
 		const tuning = resolveTuning(name, layers);

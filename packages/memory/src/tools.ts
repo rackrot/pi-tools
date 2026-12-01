@@ -9,6 +9,7 @@ import {
 	ftsQuery,
 	type Reranker,
 } from "@rackrot/pi-core/retrieval";
+import { record, type UsageCtx } from "@rackrot/pi-core/usage";
 import { Type } from "typebox";
 import { writeAtomic } from "./atomic.ts";
 import { checkWrite, filterRelevant } from "./decide.ts";
@@ -146,6 +147,7 @@ function snippet(body: string, query: string): string {
 export async function memorySearch(
 	m: Memory,
 	p: { query: string; scope?: SearchScope; limit?: number },
+	usage?: UsageCtx,
 ): Promise<string> {
 	m.index.sync();
 	const { notes, errors } = await searchNotes(
@@ -155,6 +157,15 @@ export async function memorySearch(
 		p.limit ?? 8,
 	);
 	if (m.embedError) errors.push(`embedding index: ${m.embedError}`);
+	record(
+		{
+			kind: "search",
+			name: "memory_search",
+			source: "memory",
+			detail: { candidates: notes.length, scope: p.scope ?? "all" },
+		},
+		usage,
+	);
 	let shown = notes;
 	if (m.decider) {
 		const r = await filterRelevant(m, m.decider, p.query, notes);
@@ -410,7 +421,7 @@ export function registerTools(pi: ExtensionAPI, get: (cwd: string) => Promise<Me
 			limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 25 })),
 		}),
 		async execute(_id, params, _signal, _update, ctx) {
-			return text(await memorySearch(await get(ctx.cwd), params));
+			return text(await memorySearch(await get(ctx.cwd), params, ctx));
 		},
 	});
 	pi.registerTool({

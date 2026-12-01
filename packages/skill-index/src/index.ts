@@ -9,6 +9,7 @@ import {
 	missingModels,
 	type Reranker,
 } from "@rackrot/pi-core/retrieval";
+import { record } from "@rackrot/pi-core/usage";
 import { Type } from "typebox";
 import { loadLayers, MODES, mergeLayers, modeOf } from "./config.ts";
 import { SkillDb, type SkillRow } from "./db.ts";
@@ -209,6 +210,15 @@ export default function (pi: ExtensionAPI) {
 				{ projectRoot: ctx.cwd },
 				params.query,
 				limit,
+			);
+			record(
+				{
+					kind: "search",
+					name: "skill_search",
+					source: "skill-index",
+					detail: { offered: hits.map((s) => s.name), failedStages: errors.length },
+				},
+				ctx,
 			);
 			const body = hits.length
 				? hits

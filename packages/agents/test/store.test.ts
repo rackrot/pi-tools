@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { usageCatalog } from "../src/catalog.ts";
 import {
 	agentFrontmatterLock,
 	applyOverride,
@@ -96,4 +97,18 @@ test("discoverAgents merges sources case-insensitively", () => {
 	writeFileSync(join(pkg, "agents", "x.md"), "---\nname: reviewer\n---\n");
 	const names = discoverAgents(pkg, join(root, "g"), join(root, "p"), ["explore", "extra"]);
 	assert.deepEqual(names, ["Explore", "extra", "general-purpose", "Plan", "reviewer"]);
+});
+
+test("usageCatalog lists agents and workflows but not disabled agents", () => {
+	const root = mkdtempSync(join(tmpdir(), "agents-"));
+	const pkg = join(root, "pkg");
+	mkdirSync(join(pkg, "agents"), { recursive: true });
+	mkdirSync(join(pkg, "workflows"), { recursive: true });
+	writeFileSync(join(pkg, "workflows", "review-panel.js"), "");
+	const g = join(root, "g");
+	mkdirSync(join(g, "agents"), { recursive: true });
+	writeFileSync(join(g, "agents", "Plan.md"), "---\nname: Plan\n---\n");
+	setAgentEnabled(join(g, "agents"), "Plan", false);
+	const items = usageCatalog(pkg, g, join(root, "p"), []).map((i) => `${i.kind}:${i.name}`);
+	assert.deepEqual(items, ["agent:Explore", "agent:general-purpose", "workflow:review-panel"]);
 });
