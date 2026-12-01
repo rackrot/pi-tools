@@ -46,6 +46,18 @@
 		"source": "https://github.com/microsoft/playwright-mcp"
 	},
 	{
+		"id": "lightpanda",
+		"description": "Lightpanda headless browser over stdio: fast page loads, markdown, semantic tree, click/fill, JS evaluate",
+		"tags": ["browser", "scraping"],
+		"entry": {
+			"command": "lightpanda",
+			"args": ["mcp"]
+		},
+		"auth": "none",
+		"requires": ["lightpanda binary on PATH (https://lightpanda.io/docs/open-source/installation)"],
+		"source": "https://lightpanda.io/docs/usage/mcp"
+	},
+	{
 		"id": "chrome-devtools",
 		"description": "Drive and debug a live Chrome: DevTools, performance traces, network, console",
 		"tags": ["browser", "debugging"],
