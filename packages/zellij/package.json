@@ -1,0 +1,39 @@
+{
+	"name": "@rackrot/pi-zellij",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Mirrors top-level subagents into zellij panes with a viewer you can steer and stop them from",
+	"type": "module",
+	"keywords": [
+		"pi-package",
+		"pi-extension"
+	],
+	"license": "MIT",
+	"engines": {
+		"node": ">=24"
+	},
+	"files": [
+		"src",
+		"README.md"
+	],
+	"scripts": {
+		"test": "node --test test/*.test.ts"
+	},
+	"pi": {
+		"extensions": [
+			"./src/index.ts"
+		]
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*",
+		"@tintinweb/pi-subagents": "*"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/rackrot/pi-tools.git",
+		"directory": "packages/zellij"
+	}
+}
