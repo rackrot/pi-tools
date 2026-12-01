@@ -38,12 +38,13 @@ importers:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
         version: 1.6.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.23.1)
-      '@rackrot/pi-core':
-        specifier: workspace:*
-        version: link:../core
       '@tintinweb/pi-subagents':
         specifier: '*'
         version: 0.26.3(@earendil-works/pi-ai@1.7.0(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.1))(@earendil-works/pi-coding-agent@1.6.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.23.1))(@earendil-works/pi-tui@1.7.0)(typebox@1.4.7)
+    devDependencies:
+      '@rackrot/pi-core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/core:
     dependencies:
@@ -75,18 +76,20 @@ importers:
       '@earendil-works/pi-tui':
         specifier: '*'
         version: 1.6.0
-      '@rackrot/pi-core':
-        specifier: workspace:*
-        version: link:../core
       typebox:
         specifier: '*'
         version: 1.4.7
+    devDependencies:
+      '@rackrot/pi-core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/forgejo-mcp:
     dependencies:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
         version: 1.6.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.23.1)
+    devDependencies:
       '@rackrot/pi-core':
         specifier: workspace:*
         version: link:../core
@@ -118,6 +121,7 @@ importers:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
         version: 1.6.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.23.1)
+    devDependencies:
       '@rackrot/pi-core':
         specifier: workspace:*
         version: link:../core
@@ -130,9 +134,6 @@ importers:
       '@huggingface/transformers':
         specifier: ^4.3.2
         version: 4.3.2(@types/node@22.20.7)
-      '@rackrot/pi-core':
-        specifier: workspace:*
-        version: link:../core
       '@receptron/laya':
         specifier: '*'
         version: 0.2.0
@@ -145,6 +146,10 @@ importers:
       yaml:
         specifier: ^2.8.0
         version: 2.9.0
+    devDependencies:
+      '@rackrot/pi-core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/model-aliases:
     dependencies:
@@ -154,6 +159,7 @@ importers:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
         version: 1.6.0(@aws-sdk/credential-provider-node@3.972.99)(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.23.1)
+    devDependencies:
       '@rackrot/pi-core':
         specifier: workspace:*
         version: link:../core
@@ -175,9 +181,6 @@ importers:
       '@huggingface/transformers':
         specifier: ^4.3.2
         version: 4.3.2(@types/node@22.20.7)
-      '@rackrot/pi-core':
-        specifier: workspace:*
-        version: link:../core
       '@receptron/laya':
         specifier: '*'
         version: 0.2.0
@@ -187,6 +190,10 @@ importers:
       typebox:
         specifier: '*'
         version: 1.4.7
+    devDependencies:
+      '@rackrot/pi-core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/skills: {}
 
