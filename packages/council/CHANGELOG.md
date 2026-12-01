@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.4](https://github.com/rackrot/pi-tools/compare/pi-council-v0.3.3...pi-council-v0.3.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** make pi-core a wildcard peer dependency ([d1d309a](https://github.com/rackrot/pi-tools/commit/d1d309afead19aca5094e5c9825ad0353b8d6d22))
+
 ## [0.3.3](https://github.com/rackrot/pi-tools/compare/pi-council-v0.3.2...pi-council-v0.3.3) (2026-11-28)
 
 
