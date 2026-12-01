@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/rackrot/pi-tools/compare/pi-skills-v0.3.0...pi-skills-v0.4.0) (2026-12-01)
+
+
+### Features
+
+* add lightpanda MCP template and usage skills ([dcbf1e3](https://github.com/rackrot/pi-tools/commit/dcbf1e32ae25378ce3d454435a66b14050916e3d))
+
 ## [0.3.0](https://github.com/rackrot/pi-tools/compare/pi-skills-v0.2.1...pi-skills-v0.3.0) (2026-11-30)
 
 
