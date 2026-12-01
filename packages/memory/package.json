@@ -29,14 +29,17 @@
 	},
 	"dependencies": {
 		"@huggingface/transformers": "^4.3.2",
-		"@rackrot/pi-core": "workspace:*",
 		"@typesafe-ai/sdk": "^0.7.0",
 		"yaml": "^2.8.0"
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-coding-agent": "*",
 		"@receptron/laya": "*",
-		"typebox": "*"
+		"typebox": "*",
+		"@rackrot/pi-core": "*"
+	},
+	"devDependencies": {
+		"@rackrot/pi-core": "workspace:*"
 	},
 	"publishConfig": {
 		"access": "public"

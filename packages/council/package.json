@@ -20,13 +20,14 @@
 			"./src/index.ts"
 		]
 	},
-	"dependencies": {
-		"@rackrot/pi-core": "workspace:*"
-	},
 	"peerDependencies": {
 		"@earendil-works/pi-coding-agent": "*",
 		"typebox": "*",
-		"@earendil-works/pi-tui": "*"
+		"@earendil-works/pi-tui": "*",
+		"@rackrot/pi-core": "*"
+	},
+	"devDependencies": {
+		"@rackrot/pi-core": "workspace:*"
 	},
 	"publishConfig": {
 		"access": "public"

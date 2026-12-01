@@ -36,12 +36,13 @@
 			"./skills"
 		]
 	},
-	"dependencies": {
-		"@rackrot/pi-core": "workspace:*"
-	},
 	"peerDependencies": {
 		"@earendil-works/pi-coding-agent": "*",
-		"@tintinweb/pi-subagents": "*"
+		"@tintinweb/pi-subagents": "*",
+		"@rackrot/pi-core": "*"
+	},
+	"devDependencies": {
+		"@rackrot/pi-core": "workspace:*"
 	},
 	"publishConfig": {
 		"access": "public"
