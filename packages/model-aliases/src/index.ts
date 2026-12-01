@@ -1,6 +1,7 @@
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { registerConfigSection } from "@rackrot/pi-core/config-ui";
+import { record } from "@rackrot/pi-core/usage";
 import { loadConfig } from "./config.ts";
 import {
 	failoverMessage,
@@ -123,6 +124,15 @@ export default function (pi: ExtensionAPI) {
 		if (!entries?.includes(failedKey)) return;
 
 		markExhausted(failedKey, Date.now() + config.cooldownMs);
+		record(
+			{
+				kind: "alias_failover",
+				name: ctx.model.id,
+				source: "model-aliases",
+				detail: { from: failedKey },
+			},
+			ctx,
+		);
 		const state = loadState();
 		const next = usableEntries(entries, ctx).find((e) => !isExhausted(state, e, Date.now()));
 		if (!next) {
