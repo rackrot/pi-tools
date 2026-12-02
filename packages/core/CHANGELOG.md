@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.8.0...pi-core-v0.9.0) (2026-12-02)
+
+
+### Features
+
+* **core,memory,skill-index:** share embedding, reranker and decision config in pi-core ([b704b4d](https://github.com/rackrot/pi-tools/commit/b704b4d0736cdff24d3c698fdde68ca169136d04))
+* **core:** JSON Schema of the whole rackrot config, with /rackrot-config check ([04bd519](https://github.com/rackrot/pi-tools/commit/04bd5199ba08106ad1c6cd5340d698e355f0ebfa))
+* **core:** share atomic write, frontmatter, git, fs and timer helpers ([d108918](https://github.com/rackrot/pi-tools/commit/d108918c06775a8bcd675d8d7e7183e077501826))
+* **core:** typebox schemas for OKF v0.3 and schema-guided model calls ([8229678](https://github.com/rackrot/pi-tools/commit/822967815801461d5b06d34c0e35124754eefa0c))
+
 ## [0.8.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.7.0...pi-core-v0.8.0) (2026-12-02)
 
 
