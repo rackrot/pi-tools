@@ -3,7 +3,7 @@
 	"packages/core": "0.8.0",
 	"packages/model-aliases": "0.4.0",
 	"packages/skill-index": "0.4.0",
-	"packages/skills": "0.5.0",
+	"packages/skills": "0.6.0",
 	"packages/forgejo-mcp": "0.3.1",
 	"packages/council": "0.3.4",
 	"packages/gitignore": "1.0.1",
