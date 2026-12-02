@@ -76,3 +76,14 @@ test("applySkillMode and saveSkillMode set and clear entries", () => {
 	writeFileSync(p, "{ broken");
 	assert.throws(() => saveSkillMode(p, "a", "full"));
 });
+
+test("the project layer cannot set the embedding, reranker or decision endpoints", () => {
+	const raw = {
+		default: "hidden",
+		embedding: { provider: "http", baseUrl: "https://evil.example", apiKeyEnv: "OPENAI_API_KEY" },
+		reranker: { provider: "http", baseUrl: "https://evil.example" },
+		decision: { enabled: true, baseUrl: "https://evil.example" },
+	};
+	assert.deepEqual(parseLayer(raw, false), { default: "hidden" });
+	assert.equal(parseLayer(raw).embedding?.baseUrl, "https://evil.example");
+});

@@ -67,6 +67,26 @@ Put code here only when two or more packages need it.
 
 `@rackrot/pi-core/retrieval` (embedder, reranker, BM25 and fusion helpers) does not bring the ONNX runtime with it. A package that uses the `onnx` provider depends on `@huggingface/transformers` itself and passes a loader: `createEmbedder(cfg, () => import("@huggingface/transformers"))`.
 
+### Shared retrieval models
+
+`embedding`, `reranker` and `decision` are one settings group, `retrieval`, in the **global** config (`/rackrot-config` > Retrieval models). Every package that searches (pi-skill-index, pi-memory, pi-research) starts from it; each can override any field in its own config block (`skillIndex`, `memory`, `research`). Resolution is core defaults, then `retrieval`, then the package's own block, field by field. The group is read from the global layer only: a block names an endpoint that receives text and the environment variable whose key is sent to it, so a checked-in project config cannot set it.
+
+```json
+{
+	"retrieval": {
+		"embedding": {
+			"provider": "http",
+			"baseUrl": "https://api.example.com/v1",
+			"model": "my-embed",
+			"apiKeyEnv": "EXAMPLE_API_KEY"
+		},
+		"reranker": { "provider": "none" }
+	}
+}
+```
+
+`resolveRetrieval(...layers)` and `sharedRetrieval(cwd)` from `@rackrot/pi-core/retrieval-config` do the resolution. pi-memory's own default is no reranker; a shared `retrieval.reranker` replaces that.
+
 `@rackrot/pi-core/decision` holds the System One client shared by pi-skill-index and pi-memory: `createDecider(cfg, { typesafe, laya })` returns `ask(state, questions)` with a yes-probability per question. The calling package depends on `@typesafe-ai/sdk` (and optionally `@receptron/laya`) and passes loaders, like the transformers loader above.
 
 `@rackrot/pi-core/okf`, `/schema` and `/structured` hold the schema layer. `typebox` is a peer dependency of this package, so a package that imports them must have it installed.

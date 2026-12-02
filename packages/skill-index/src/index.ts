@@ -9,6 +9,7 @@ import {
 	missingModels,
 	type Reranker,
 } from "@rackrot/pi-core/retrieval";
+import { sharedRetrieval } from "@rackrot/pi-core/retrieval-config";
 import { record } from "@rackrot/pi-core/usage";
 import { Type } from "typebox";
 import { loadLayers, MODES, mergeLayers, modeOf } from "./config.ts";
@@ -38,7 +39,7 @@ function isDisabled(path: string): boolean {
 export default function (pi: ExtensionAPI) {
 	/** Every skill seen this session, by name. The prompt hook sees the full set before it trims it. */
 	const known = new Map<string, SkillInfo>();
-	const config = (cwd: string) => mergeLayers(loadLayers(cwd));
+	const config = (cwd: string) => mergeLayers(loadLayers(cwd), sharedRetrieval(cwd));
 
 	let db: SkillDb | undefined;
 	const getDb = () => {
@@ -89,6 +90,8 @@ export default function (pi: ExtensionAPI) {
 		const key = JSON.stringify([cfg.embedding, cfg.reranker, cfg.decision]);
 		if (providers?.key !== key) {
 			void providers?.judge?.close?.();
+			// A new model gets its own try, even after the previous one failed this session.
+			embedFailed = false;
 			providers = {
 				key,
 				embedder: createEmbedder(cfg.embedding, loadTransformers),
@@ -250,9 +253,6 @@ export default function (pi: ExtensionAPI) {
 				default: "title",
 				limit: 5,
 				skills: { "my-skill": "full", "internal-*": "hidden" },
-				embedding: { provider: "onnx", model: "Xenova/bge-small-en-v1.5" },
-				reranker: { provider: "onnx", model: "Xenova/bge-reranker-base" },
-				decision: { enabled: false, provider: "typesafe", model: "jev-latest", threshold: 0.5 },
 			},
 		},
 		open: (ctx) => openSettings(ctx, skillEntries()),

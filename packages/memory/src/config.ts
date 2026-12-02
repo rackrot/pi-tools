@@ -2,13 +2,10 @@ import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { readConfigLayers } from "@rackrot/pi-core/config";
-import { DEFAULT_DECISION, type DecisionConfig, parseDecision } from "@rackrot/pi-core/decision";
+import type { DecisionConfig } from "@rackrot/pi-core/decision";
 import { type ModelRef, parseRef } from "@rackrot/pi-core/model-call";
-import {
-	DEFAULT_EMBEDDING,
-	DEFAULT_RERANKER,
-	type ModelProviderConfig,
-} from "@rackrot/pi-core/retrieval";
+import type { ModelProviderConfig } from "@rackrot/pi-core/retrieval";
+import { resolveRetrieval, sharedRetrieval } from "@rackrot/pi-core/retrieval-config";
 import { parseSchedule, type Schedule } from "@rackrot/pi-core/timer";
 import { normalizeTag } from "./note.ts";
 
@@ -100,7 +97,7 @@ export interface MemoryConfig {
 	/** Tags added to the built-in vocabulary the models are told to prefer. */
 	tags: { vocabulary: string[] };
 	embedding: ModelProviderConfig;
-	reranker?: ModelProviderConfig;
+	reranker: ModelProviderConfig;
 	/** Optional System One checks on writes and searches. Global layer only: it names a remote endpoint that receives note text. */
 	decision: DecisionConfig & {
 		/** Injection blocks a write, so it needs more certainty than advice does. */
@@ -121,32 +118,22 @@ function folder(v: unknown): string | undefined {
 	return p && !isAbsolute(v) && plain ? p : undefined;
 }
 
-/** Copies the valid fields of a provider block. */
-function provider(raw: unknown): Partial<ModelProviderConfig> {
-	const r = obj(raw);
-	const out: Partial<ModelProviderConfig> = {};
-	if (r.provider === "onnx" || r.provider === "http" || r.provider === "none")
-		out.provider = r.provider;
-	for (const k of ["model", "baseUrl", "apiKeyEnv"] as const)
-		if (typeof r[k] === "string" && r[k]) out[k] = r[k];
-	return out;
-}
-
-/** Later blocks win. Returns undefined when none sets anything and there is no default. */
-const mergeProvider = (base: ModelProviderConfig | undefined, blocks: unknown[]) => {
-	const parts = blocks.map(provider).filter((p) => Object.keys(p).length);
-	if (!parts.length) return base;
-	return Object.assign({}, base ?? DEFAULT_RERANKER, ...parts) as ModelProviderConfig;
-};
-
 /**
  * Reads the `memory` key of the rackrot config. `root`, `agentDir` and `projects` come from the
  * global layer only, so a checked-in project config can never redirect where the agent writes.
  */
 export function loadConfig(cwd: string, agentDir: string = getAgentDir()): MemoryConfig {
 	const [g, p] = readConfigLayers("memory", cwd, agentDir).map(obj);
-	const skill = readConfigLayers("skillIndex", cwd, agentDir).map(obj);
 	const both = [g, p];
+	// Memory is the one package that searches without reranking unless asked to; the shared
+	// `retrieval` block and memory's own blocks override that. The models name endpoints that
+	// receive note text and the environment variable whose key is sent to them, so only the
+	// global layer may set them.
+	const models = resolveRetrieval(
+		{ reranker: { provider: "none" } },
+		sharedRetrieval(cwd, agentDir),
+		{ embedding: g.embedding, reranker: g.reranker, decision: g.decision },
+	);
 	const pick = <T>(f: (j: Json) => T | undefined) => both.map(f).reduce((a, b) => b ?? a);
 
 	const root = typeof g.root === "string" && g.root ? g.root : undefined;
@@ -201,8 +188,7 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 			timeoutSeconds: sum((j) => posInt(j.timeoutSeconds)) ?? 60,
 		},
 		decision: {
-			...DEFAULT_DECISION,
-			...parseDecision(g.decision),
+			...models.decision,
 			injectionThreshold: unit(obj(g.decision).injectionThreshold) ?? 0.7,
 		},
 		capture: {
@@ -259,13 +245,7 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 				),
 			],
 		},
-		embedding: mergeProvider(DEFAULT_EMBEDDING, [
-			...skill.map((j) => j.embedding),
-			...both.map((j) => j.embedding),
-		]) as ModelProviderConfig,
-		reranker: mergeProvider(undefined, [
-			...skill.map((j) => j.reranker),
-			...both.map((j) => j.reranker),
-		]),
+		embedding: models.embedding,
+		reranker: models.reranker,
 	};
 }

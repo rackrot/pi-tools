@@ -52,7 +52,7 @@ pi install npm:@rackrot/pi-memory
 }
 ```
 
-`embedding` and optional `reranker` fall back to `skillIndex.embedding` / `skillIndex.reranker`, then to the default onnx model. Without `memory.root` the package does nothing except offer `/memory-init`.
+`embedding`, `reranker` and `decision` default to the shared `retrieval` block in the global config (see pi-core), and the `memory` block overrides any field of it. All three are read from the **global layer only**: they name endpoints that receive note text and the environment variable whose key is sent there, so a checked-in project config cannot set them (earlier versions honoured a project-level `memory.embedding` / `memory.reranker`). Memory does not rerank unless `retrieval.reranker` or `memory.reranker` sets one. Earlier versions fell back to `skillIndex.embedding` / `skillIndex.reranker`; move those to `retrieval` to keep sharing them. Without `memory.root` the package does nothing except offer `/memory-init`.
 
 ### 4. Run `/memory-init`
 
@@ -185,7 +185,7 @@ At session end the same model that refreshes the Overview (`memory.summary.model
 
 ## Decision model (optional)
 
-`memory.decision` (**global layer only**, since it names an endpoint that receives note text) enables a System One model, the same config as `skillIndex.decision`: `enabled` (default false), `provider` (`typesafe` for any `/v1/systemone` endpoint, or `laya` for local ONNX), `baseUrl`, `model`, `apiKeyEnv`, `threshold` (default 0.5), `injectionThreshold` (default 0.7; blocking a write needs more certainty than advice does). It answers yes/no questions with a probability:
+`memory.decision` (**global layer only**, since it names an endpoint that receives note text) enables a System One model, the same shape as `retrieval.decision` (which it overrides): `enabled` (default false), `provider` (`typesafe` for any `/v1/systemone` endpoint, or `laya` for local ONNX), `baseUrl`, `model`, `apiKeyEnv`, `threshold` (default 0.5), `injectionThreshold` (default 0.7; blocking a write needs more certainty than advice does). It answers yes/no questions with a probability:
 
 - **On `memory_write`** (one batched call): a note that looks like instructions aimed at an AI agent is not written; a note that looks like current status gets a hint to write it as a handoff; neighbours the note seems to outdate are named so it can be rewritten with `supersedes`.
 - **On `memory_search`**: results the model judges unrelated to the query are dropped; when none remain the answer says memory likely does not cover it.
