@@ -239,6 +239,12 @@ export function projectNotes(m: Memory, dir: string): N[] {
 }
 
 function log(run: Run, e: Entry) {
+	if (run.dry) {
+		// A dry run writes nothing, not even the change log: what would change is reported in its result.
+		if (e.notes?.length && e.action !== "skip")
+			run.lines.push(`would ${e.action} ${e.notes.join(" + ")}${e.reason ? ` (${e.reason})` : ""}`);
+		return;
+	}
 	const rel = posix.join(consolidateDir(run.dir), `changes-${day(run.now)}.jsonl`);
 	const abs = join(run.m.cfg.root, rel);
 	mkdirSync(dirname(abs), { recursive: true });
@@ -246,7 +252,7 @@ function log(run: Run, e: Entry) {
 		abs,
 		`${JSON.stringify({ ts: new Date().toISOString(), runId: run.id, project: run.slug, mode: run.m.cfg.consolidate.mode, ...e })}\n`,
 	);
-	if (!run.dry && !run.logged.has(rel)) {
+	if (!run.logged.has(rel)) {
 		run.logged.add(rel);
 		run.m.sync.mark(rel, run.slug);
 	}
@@ -1479,6 +1485,14 @@ async function consolidateScope(run: Run, base: string, since?: number) {
 		m.sync.mark(posix.join(consolidateDir(dir), f), run.slug);
 	}
 	await step(run, "deterministic cleanup", () => deterministic(run, dir));
+	if (run.call) {
+		await step(run, "tags", async () => {
+			await backfillTags(run, dir);
+			if (run.renames?.size) await renameTags(run, dir);
+		});
+		// Topic merges first: they consume small same-tag notes that pairwise judging would otherwise take two of.
+		await step(run, "topic merges", () => topicMerges(run, dir));
+	}
 	if (run.decider) {
 		const decider = run.decider;
 		await step(run, "model review", () => judge(run, dir, decider));
@@ -1488,13 +1502,6 @@ async function consolidateScope(run: Run, base: string, since?: number) {
 			reason: "no decision model configured; model review skipped",
 			applied: false,
 		});
-	if (run.call) {
-		await step(run, "tags", async () => {
-			await backfillTags(run, dir);
-			if (run.renames?.size) await renameTags(run, dir);
-		});
-		await step(run, "topic merges", () => topicMerges(run, dir));
-	}
 	await step(run, "review file", () => writeReview(run, dir));
 	if (c.validate.enabled) {
 		const validator = run.validate;
@@ -1612,7 +1619,10 @@ export async function runConsolidate(
 			(s) => s.trim(),
 			() => "",
 		);
-		if (!opts.dryRun) await m.sync.pull();
+		if (!opts.dryRun) {
+			await m.sync.pull();
+			expireStale(m);
+		}
 		if (opts.scheduled && !consolidateDue(m)) return "consolidation is not due; exiting";
 		const now = Date.now();
 		const full = isFullRun(m, now, opts.full);
@@ -1663,17 +1673,22 @@ export async function runConsolidate(
 			Object.entries(total)
 				.map(([k, v]) => `${v} ${k}`)
 				.join(", ") || "no changes";
-		if (opts.dryRun) return `dry run: ${counts} would be applied (see the change log)`;
+		if (opts.dryRun)
+			return `dry run, nothing written: ${lines.length ? `would change\n${lines.join("\n")}` : "no changes"}`;
 		if (opts.all && !opts.prune) {
 			const stamp = new Date(now).toISOString();
 			writeVaultState(m, { lastRun: stamp, ...(full && { lastFull: stamp }) }, "consolidate");
 		}
-		await m.sync.commit(`consolidate memory\n\n${lines.join("\n") || "- no changes"}`);
-		const sha = await git(m.cfg.root, ["rev-parse", "HEAD"]).then(
-			(s) => s.trim(),
-			() => "",
-		);
-		if (m.cfg.push === "session") await m.sync.push();
+		// A run that changed no note leaves its state and logs marked for the next normal commit.
+		let sha = "";
+		if (lines.length) {
+			await m.sync.commit(`consolidate memory\n\n${lines.join("\n")}`);
+			sha = await git(m.cfg.root, ["rev-parse", "HEAD"]).then(
+				(s) => s.trim(),
+				() => "",
+			);
+			if (m.cfg.push === "session") await m.sync.push();
+		}
 		return `consolidated${since === undefined ? "" : " (incremental)"}: ${counts}${sha && sha !== base ? `; commit ${sha.slice(0, 8)}` : ""}`;
 	} finally {
 		m.project = original;
@@ -1703,6 +1718,42 @@ export function spawnConsolidate(cwd: string) {
 	})
 		.on("error", () => {})
 		.unref();
+}
+
+/** True when a pending item no longer applies: a note it names is gone or changed (for a batch: all of them). */
+export function isStale(m: Memory, item: Item): boolean {
+	const gone = (rel: string, i: number) => {
+		try {
+			return readNote(m, rel).hash !== item.before[i];
+		} catch {
+			return true;
+		}
+	};
+	return item.kind === "delete-batch" ? item.notes.every(gone) : item.notes.some(gone);
+}
+
+/** Removes a staged topic note from `Inbox/`. */
+export function removeStaged(m: Memory, rel: string) {
+	if (!existsSync(join(m.cfg.root, rel))) return;
+	rmSync(join(m.cfg.root, rel));
+	m.index.remove(rel);
+	m.sync.mark(rel, "consolidate");
+}
+
+/** Marks pending items that no longer apply `expired` (and drops their staged topic note), so they leave the review lists. */
+export function expireStale(m: Memory): number {
+	let count = 0;
+	for (const dir of scopeDirs(m)) {
+		const { slug, tier } = scopeOf(m, dir);
+		const run = makeRun(m, slug, tier);
+		for (const { rel, line, item } of pendingItems(m, dir)) {
+			if (!isStale(m, item)) continue;
+			if (item.kind === "topic-merge" && typeof item.to === "string") removeStaged(m, item.to);
+			setStatus(run, rel, line, item, "expired", "a note it names changed or is gone", "review");
+			count++;
+		}
+	}
+	return count;
 }
 
 /** Slugs of every project folder in the vault. */

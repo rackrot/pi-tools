@@ -33,9 +33,10 @@ import { buildInjection, injectionFor, resetInjection } from "../src/inject.ts";
 import { migrateLayout } from "../src/migrate.ts";
 import { findSecret, hashText, importance, parseNote, serializeNote } from "../src/note.ts";
 import { INDEX_END, INDEX_START } from "../src/overview.ts";
-import { runReview } from "../src/review.ts";
+import { pendingReview, runReview } from "../src/review.ts";
 import { summarizeProject } from "../src/summary.ts";
 import {
+	archiveNote,
 	createMemory,
 	memoryArchive,
 	memoryRead,
@@ -986,7 +987,11 @@ test("validator rejection is final, and a verdict whose note changed expires wit
 		.filter((e) => e.action === "validate")
 		.map((e) => e.result)
 		.sort();
-	assert.deepEqual(results, ["expired", "reject"]);
+	// The edited note's item was expired when the second run started, before the validator saw it.
+	assert.deepEqual(results, ["reject"]);
+	const inbox = join(project(m), "Inbox");
+	const review = readFileSync(join(inbox, readdirSync(inbox)[0]), "utf8");
+	assert.match(review, /Backup old.*"status":"expired"/);
 });
 
 test("schedule decides when a run is due and when it is full", async () => {
@@ -1291,4 +1296,54 @@ test("a rejected delete batch is not proposed again, only new notes are", async 
 	assert.match(pending[0], /\[\[Other\]\]/);
 	assert.doesNotMatch(pending[0], /\[\[Keep\]\]/);
 	assert.ok(existsSync(join(archive, "Keep.md")));
+});
+
+test("topic merge runs before pairwise judging, and items whose notes changed expire with their staged note", async () => {
+	const { m } = await setup();
+	const call = async (_s: string, p: string) =>
+		JSON.stringify({
+			title: p.includes("Topic: ops") ? "Ops topic" : "Deploy topic",
+			body: "## x\ny",
+		});
+	for (const n of ["A", "B", "C"])
+		seed(m, `Deploy ${n}`, `Deploy step ${n}.`, 5, { tags: ["deploy"] });
+	m.decider = {
+		ask: async (_s, q) =>
+			Object.fromEntries(Object.keys(q).map((k) => [k, k.startsWith("duplicate:") ? 0.95 : 0])),
+	};
+	await runConsolidate(m, [m.project.slug], { call });
+	assert.ok(existsSync(join(project(m), "Deploy topic.md")));
+	for (const n of ["A", "B", "C"])
+		assert.match(readFileSync(join(project(m), `Deploy ${n}.md`), "utf8"), /status: superseded/);
+	assert.ok(!existsSync(join(project(m), "Inbox", "Deploy topic.md")));
+
+	m.decider = undefined;
+	seed(m, "Ops X", "Ops step X.", 5, { tags: ["ops"], type: "rule" });
+	seed(m, "Ops Y", "Ops step Y.", 5, { tags: ["ops"] });
+	seed(m, "Ops Z", "Ops step Z.", 5, { tags: ["ops"] });
+	await runConsolidate(m, [m.project.slug], { call });
+	assert.ok(existsSync(join(project(m), "Inbox", "Ops topic.md")));
+	assert.equal(pendingReview(m), 1);
+
+	archiveNote(m, `Agent/Projects/${m.project.slug}/Ops Y.md`);
+	assert.equal(pendingReview(m), 0);
+	await runConsolidate(m, [m.project.slug], { call });
+	assert.ok(!existsSync(join(project(m), "Inbox", "Ops topic.md")));
+	assert.equal(pendingReview(m), 0);
+});
+
+test("a run that changes no note makes no commit, and a dry run writes nothing", async () => {
+	const { m, root } = await setup();
+	const head = () => sh(root, "rev-parse", "HEAD");
+	const before = head();
+	await runConsolidate(m, [m.project.slug], { all: true, prune: true });
+	assert.equal(head(), before);
+
+	seed(m, "Fast", "Specifics of src/a.ts.", 8, { importance: 1 });
+	sh(root, "add", "-A");
+	sh(root, "commit", "-qm", "seed");
+	const out = await runConsolidate(m, [m.project.slug], { all: true, prune: true, dryRun: true });
+	assert.match(out, /would archive .*Fast\.md/);
+	assert.equal(sh(root, "status", "--porcelain"), "");
+	assert.ok(existsSync(join(project(m), "Fast.md")));
 });

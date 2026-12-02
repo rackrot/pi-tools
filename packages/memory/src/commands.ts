@@ -1,7 +1,6 @@
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import {
 	consolidateModels,
-	pendingItems,
 	projectNotes,
 	projectSlugs,
 	readVaultState,
@@ -11,7 +10,7 @@ import {
 } from "./consolidate.ts";
 import { effectiveImportance, lastUsed } from "./lifecycle.ts";
 import { migrateLayout } from "./migrate.ts";
-import { runReview } from "./review.ts";
+import { pendingReview, runReview } from "./review.ts";
 import { installTimer, removeTimer, timerInstalled } from "./timer.ts";
 import { kickEmbeddings, type Memory } from "./tools.ts";
 import type { ConfiguredConfig } from "./vault.ts";
@@ -45,10 +44,8 @@ function status(m: Memory): string {
 	const now = Date.now();
 	const tiers: Record<string, number[]> = { project: [], user: [], global: [] };
 	let archiveSoon = 0;
-	let pending = 0;
 	for (const dir of scopeDirs(m)) {
 		const { tier } = scopeOf(m, dir);
-		pending += pendingItems(m, dir).length;
 		for (const n of projectNotes(m, dir)) {
 			const score = effectiveImportance(n.fm, used.get(n.rel), n.mtime, now, m.cfg.consolidate);
 			if (score < 1) archiveSoon++;
@@ -66,7 +63,7 @@ function status(m: Memory): string {
 		row("project"),
 		row("user"),
 		row("global"),
-		`pending review items: ${pending}; will archive at the next run: ${archiveSoon}`,
+		`pending review items: ${pendingReview(m)}; will archive at the next run: ${archiveSoon}`,
 		`schedule: ${m.cfg.consolidate.schedule}; last run: ${state.lastRun ?? "never"}; last full: ${state.lastFull ?? "never"}; timer: ${timerInstalled() ? "installed" : "not installed"}`,
 	].join("\n");
 }

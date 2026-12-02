@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { basename, dirname, join, posix } from "node:path";
 import { writeAtomic } from "./atomic.ts";
 import {
@@ -9,11 +9,14 @@ import {
 	applyTopicMerge,
 	applyVerdict,
 	approveDeleteBatch,
+	expireStale,
 	type Item,
+	isStale,
 	makeRun,
 	pendingItems,
 	readNote,
 	releaseLease,
+	removeStaged,
 	scopeDirs,
 	scopeOf,
 	setStatus,
@@ -48,12 +51,12 @@ const plain = (line: string) =>
 		.replace(/\*\*/g, "")
 		.slice(0, 400);
 
-/** Every pending item in the Consolidation review files of all scopes and the migration checklists. */
+/** Every pending item in the Consolidation review files of all scopes and the migration checklists, except stale ones. */
 function collect(m: Memory): Entry[] {
 	const out: Entry[] = [];
 	for (const dir of scopeDirs(m))
 		for (const { rel, line, item } of pendingItems(m, dir))
-			out.push({ rel, line, text: plain(line), item });
+			if (!isStale(m, item)) out.push({ rel, line, text: plain(line), item });
 	const inbox = `${tierDir(m.cfg, "global", "")}/Inbox/`;
 	for (const rel of walkMarkdown(m.cfg.root, inbox.slice(0, -1)))
 		if (posix.basename(rel).startsWith("Migration "))
@@ -63,6 +66,9 @@ function collect(m: Memory): Entry[] {
 			}
 	return out;
 }
+
+/** How many items `/memory review` would walk. */
+export const pendingReview = (m: Memory) => collect(m).length;
 
 /** Ticks a migration line and notes what was decided. */
 function closeMigration(m: Memory, e: Entry, note: string) {
@@ -130,14 +136,7 @@ async function approve(m: Memory, item: Item, entry: Entry, call?: Summarize) {
 /** Marks an item rejected so it is not asked again; a staged topic note is removed. */
 function reject(m: Memory, item: Item, entry: Entry) {
 	const { slug, tier } = scopeOf(m, dirname(dirname(entry.rel)));
-	if (item.kind === "topic-merge" && typeof item.to === "string") {
-		const staged = join(m.cfg.root, item.to);
-		if (existsSync(staged)) {
-			rmSync(staged);
-			m.index.remove(item.to);
-			m.sync.mark(item.to, "review");
-		}
-	}
+	if (item.kind === "topic-merge" && typeof item.to === "string") removeStaged(m, item.to);
 	setStatus(makeRun(m, slug, tier), entry.rel, entry.line, item, "rejected", "rejected", "review");
 }
 
@@ -151,17 +150,22 @@ export async function runReview(
 	hasUI: boolean,
 	call?: Summarize,
 ): Promise<string> {
-	const entries = collect(m);
-	if (!entries.length) return "no pending review items";
-	if (!hasUI)
-		return `${entries.length} pending review item(s); /memory review needs the interactive UI to act on them:\n${entries.map((e) => `- ${e.text}`).join("\n")}`;
+	if (!hasUI) {
+		const pending = collect(m);
+		return pending.length
+			? `${pending.length} pending review item(s); /memory review needs the interactive UI to act on them:\n${pending.map((e) => `- ${e.text}`).join("\n")}`
+			: "no pending review items";
+	}
 	const holder = `${process.pid}:review`;
 	if (!acquireLease(m, holder)) return "another run holds the lease; try again later";
 	const original = m.project;
 	let approved = 0;
 	let rejected = 0;
-	let left = entries.length;
 	try {
+		expireStale(m);
+		const entries = collect(m);
+		if (!entries.length) return "no pending review items";
+		let left = entries.length;
 		for (const e of entries) {
 			touchLease(m);
 			const choice = await ui.select(
