@@ -15,6 +15,10 @@
 	"exports": {
 		".": "./src/lib.ts",
 		"./json": "./src/json.ts",
+		"./atomic": "./src/atomic.ts",
+		"./frontmatter": "./src/frontmatter.ts",
+		"./git": "./src/git.ts",
+		"./fs": "./src/fs.ts",
 		"./config": "./src/config.ts",
 		"./config-ui": "./src/config-ui.ts",
 		"./model-call": "./src/model-call.ts",
@@ -25,6 +29,7 @@
 		"./retrieval": "./src/retrieval.ts",
 		"./decision": "./src/decision.ts",
 		"./usage": "./src/usage/db.ts",
+		"./timer": "./src/timer.ts",
 		"./thinking-binding": "./src/thinking-binding/binding.ts"
 	},
 	"scripts": {
@@ -36,7 +41,8 @@
 		]
 	},
 	"dependencies": {
-		"jsonc-parser": "^3.3.1"
+		"jsonc-parser": "^3.3.1",
+		"yaml": "^2.8.0"
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-agent-core": "*",
