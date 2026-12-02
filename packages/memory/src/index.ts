@@ -182,9 +182,28 @@ export default function (pi: ExtensionAPI) {
 				path: ["memory", "consolidate", "schedule"],
 				label: "Consolidate schedule",
 				description:
-					"manual, weekly or monthly: a session start or end (or `pi-memory timer install`) starts a whole-vault run when due (default manual)",
+					"manual, daily, weekly or monthly: a session start or end (or `pi-memory timer install`) starts a whole-vault run when due (default manual)",
 				kind: "enum",
-				values: ['"manual"', '"weekly"', '"monthly"'],
+				values: ['"manual"', '"daily"', '"weekly"', '"monthly"'],
+			},
+			{
+				path: ["memory", "consolidate", "scheduleTime"],
+				label: "Schedule time",
+				description: "Local HH:MM for daily, weekly and monthly runs (default 03:00)",
+				kind: "text",
+			},
+			{
+				path: ["memory", "consolidate", "scheduleDay"],
+				label: "Schedule weekday",
+				description: "Weekly run day (default mon)",
+				kind: "enum",
+				values: ['"mon"', '"tue"', '"wed"', '"thu"', '"fri"', '"sat"', '"sun"'],
+			},
+			{
+				path: ["memory", "consolidate", "scheduleDayOfMonth"],
+				label: "Schedule day of month",
+				description: "Monthly run day, 1-28 (default 1)",
+				kind: "number",
 			},
 			{
 				path: ["memory", "consolidate", "lifecycle", "delete"],

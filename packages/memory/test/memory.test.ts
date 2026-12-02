@@ -1018,14 +1018,32 @@ test("validator rejection is final, and a verdict whose note changed expires wit
 test("schedule decides when a run is due and when it is full", async () => {
 	const { m } = await setup();
 	const c = m.cfg.consolidate;
-	const day = 86_400_000;
-	const now = Date.parse("2026-03-15T12:00:00Z");
-	Object.assign(c, { enabled: true, model: "a/b", schedule: "weekly" });
-	writeVaultState(m, { lastRun: new Date(now - 6 * day).toISOString() }, "test");
+	const at = (d: string) => new Date(d).getTime(); // local time, like the timer
+	const now = at("2026-03-15T12:00:00"); // a Sunday
+	const lastRun = (d: string) =>
+		writeVaultState(m, { lastRun: new Date(at(d)).toISOString() }, "test");
+	Object.assign(c, {
+		enabled: true,
+		model: "a/b",
+		schedule: "weekly",
+		scheduleTime: "03:00",
+		scheduleDay: "mon",
+	});
+	lastRun("2026-03-09T04:00:00"); // after Monday's slot
 	assert.equal(consolidateDue(m, now), false);
-	assert.equal(consolidateDue(m, now + 2 * day), true);
+	lastRun("2026-03-09T02:00:00");
+	assert.equal(consolidateDue(m, now), true);
+	c.schedule = "daily";
+	lastRun("2026-03-15T04:00:00");
+	assert.equal(consolidateDue(m, now), false);
+	assert.equal(consolidateDue(m, at("2026-03-16T02:00:00")), false); // before today's slot
+	assert.equal(consolidateDue(m, at("2026-03-16T03:30:00")), true);
+	Object.assign(c, { schedule: "monthly", scheduleDayOfMonth: 10 });
+	lastRun("2026-03-10T04:00:00");
+	assert.equal(consolidateDue(m, now), false);
+	assert.equal(consolidateDue(m, at("2026-04-10T03:30:00")), true);
 	c.schedule = "manual";
-	assert.equal(consolidateDue(m, now + 30 * day), false);
+	assert.equal(consolidateDue(m, at("2026-06-01T00:00:00")), false);
 
 	c.schedule = "weekly";
 	writeVaultState(m, { lastFull: "2026-02-20T00:00:00Z" }, "test");

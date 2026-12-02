@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import type { Decider } from "@rackrot/pi-core/decision";
 import { callModel, type ModelRef } from "@rackrot/pi-core/model-call";
 import { writeAtomic } from "./atomic.ts";
-import type { ConsolidateConfig } from "./config.ts";
+import { type ConsolidateConfig, WEEKDAYS } from "./config.ts";
 import { checkWrite, neighbours } from "./decide.ts";
 import { git } from "./git.ts";
 import { readSupersededBy } from "./index-db.ts";
@@ -1740,15 +1740,35 @@ export async function runConsolidate(
 	}
 }
 
-/** True when scheduled consolidation is on and the weekly or monthly slot since the last run has passed. */
-export function consolidateDue(m: Memory, now = Date.now()): boolean {
-	const { enabled, model, schedule } = m.cfg.consolidate;
-	if (!enabled || !model || schedule === "manual") return false;
-	const last = Date.parse(String(readVaultState(m).lastRun));
-	if (Number.isNaN(last)) return true;
-	if (schedule === "weekly") return now - last >= 7 * DAY;
+/** The latest daily, weekly or monthly slot at or before `now`, in local time like the systemd timer. */
+export function lastSlot(c: ConsolidateConfig, now: number): number {
+	const [h, min] = c.scheduleTime.split(":").map(Number);
 	const d = new Date(now);
-	return last < Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+	const at = (y: number, mo: number, day: number) => new Date(y, mo, day, h, min).getTime();
+	let slot: number;
+	if (c.schedule === "monthly") {
+		slot = at(d.getFullYear(), d.getMonth(), c.scheduleDayOfMonth);
+		if (slot > now) slot = at(d.getFullYear(), d.getMonth() - 1, c.scheduleDayOfMonth);
+	} else {
+		const back =
+			c.schedule === "weekly" ? (d.getDay() - WEEKDAYS.indexOf(c.scheduleDay) + 7) % 7 : 0;
+		slot = at(d.getFullYear(), d.getMonth(), d.getDate() - back);
+		if (slot > now)
+			slot = at(
+				d.getFullYear(),
+				d.getMonth(),
+				d.getDate() - back - (c.schedule === "weekly" ? 7 : 1),
+			);
+	}
+	return slot;
+}
+
+/** True when scheduled consolidation is on and the latest slot has passed since the last run. */
+export function consolidateDue(m: Memory, now = Date.now()): boolean {
+	const c = m.cfg.consolidate;
+	if (!c.enabled || !c.model || c.schedule === "manual") return false;
+	const last = Date.parse(String(readVaultState(m).lastRun));
+	return Number.isNaN(last) || last < lastSlot(c, now);
 }
 
 /** Starts `pi-memory consolidate --all --scheduled` detached, so quitting pi does not wait for it. */

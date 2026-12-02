@@ -10,6 +10,8 @@ import {
 	type ModelProviderConfig,
 } from "@rackrot/pi-core/retrieval";
 
+export const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+
 export interface SummaryConfig {
 	enabled: boolean;
 	/** No default: without a model the summary worker is skipped (never the session's model). */
@@ -48,7 +50,13 @@ export interface ConsolidateConfig {
 	/** `auto` applies verdicts above `autoThreshold`; `review` applies nothing and lists every verdict in Inbox/. */
 	mode: "auto" | "review";
 	/** How often a session or the systemd timer starts a whole-vault run; `manual` never does. */
-	schedule: "manual" | "weekly" | "monthly";
+	schedule: "manual" | "daily" | "weekly" | "monthly";
+	/** Local `HH:MM` the daily, weekly and monthly runs start at. */
+	scheduleTime: string;
+	/** Weekday of the weekly run. */
+	scheduleDay: (typeof WEEKDAYS)[number];
+	/** Day of the monthly run; capped at 28 so every month has it. */
+	scheduleDayOfMonth: number;
 	autoThreshold: number;
 	/** Verdicts from here up to `autoThreshold` are listed for review. */
 	reviewThreshold: number;
@@ -216,10 +224,26 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 			mode: con((j) => (j.mode === "auto" || j.mode === "review" ? j.mode : undefined)) ?? "auto",
 			schedule:
 				con((j) =>
-					j.schedule === "manual" || j.schedule === "weekly" || j.schedule === "monthly"
+					j.schedule === "manual" ||
+					j.schedule === "daily" ||
+					j.schedule === "weekly" ||
+					j.schedule === "monthly"
 						? j.schedule
 						: undefined,
 				) ?? "manual",
+			scheduleTime:
+				con((j) =>
+					typeof j.scheduleTime === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(j.scheduleTime)
+						? j.scheduleTime
+						: undefined,
+				) ?? "03:00",
+			scheduleDay: con((j) => WEEKDAYS.find((d) => d === j.scheduleDay)) ?? "mon",
+			scheduleDayOfMonth:
+				con((j) =>
+					posInt(j.scheduleDayOfMonth) && (j.scheduleDayOfMonth as number) <= 28
+						? (j.scheduleDayOfMonth as number)
+						: undefined,
+				) ?? 1,
 			autoThreshold,
 			reviewThreshold: Math.min(con((j) => unit(j.reviewThreshold)) ?? 0.6, autoThreshold),
 			maxChanges: con((j) => posInt(j.maxChanges)),
