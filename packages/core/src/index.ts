@@ -4,6 +4,7 @@ import codebaseMemory from "./codebase-memory/index.ts";
 import { registerConfigCommand, registerConfigSection, registerInitCommand } from "./config-ui.ts";
 import contextBar from "./context/bar.ts";
 import contextCommand from "./context/index.ts";
+import { retrievalSection } from "./retrieval-config.ts";
 import thinkingBinding from "./thinking-binding/index.ts";
 import usage from "./usage/index.ts";
 
@@ -31,6 +32,7 @@ export default function (pi: ExtensionAPI) {
 			},
 		],
 	});
+	registerConfigSection(retrievalSection);
 	contextCommand(pi);
 	contextBar(pi);
 	registerConfigCommand(pi);

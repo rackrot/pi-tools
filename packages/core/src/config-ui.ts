@@ -17,6 +17,7 @@ import {
 	Text,
 } from "@earendil-works/pi-tui";
 import { configPath, editConfig, readConfig, type Scope } from "./config.ts";
+import { checkConfig, SCHEMA_URL } from "./config-check.ts";
 import { isObject, type Json, writeTextAtomic } from "./json.ts";
 
 /** SettingsList where left/right step through a setting's fixed values (enter still cycles forward). */
@@ -349,10 +350,20 @@ export function filterPicker(
 export function registerConfigCommand(pi: ExtensionAPI): void {
 	pi.registerCommand("rackrot-config", {
 		description:
-			"Edit rackrot extension config (global or project). Optional section name; `show` prints summaries.",
+			"Edit rackrot extension config (global or project). Optional section name; `show` prints summaries, `check` validates the files against the schema.",
 		handler: async (args, ctx) => {
 			const all = [...sections().values()].sort((a, b) => a.label.localeCompare(b.label));
 			const arg = args.trim();
+			if (arg === "check") {
+				const { files, problems } = checkConfig(ctx.cwd);
+				ctx.ui.notify(
+					problems.length
+						? problems.join("\n")
+						: `${files.length ? files.join("\n") : "No config files"}: no problems found.`,
+					problems.length ? "warning" : "info",
+				);
+				return;
+			}
 			if (arg === "show" || !ctx.hasUI) {
 				const lines = all.map((s) => `${s.label}: ${s.summary?.(ctx) ?? "(no summary)"}`);
 				ctx.ui.notify(lines.join("\n") || "No rackrot config sections registered.", "info");
@@ -398,6 +409,7 @@ export function registerConfigCommand(pi: ExtensionAPI): void {
 function renderExample(all: ConfigSection[]): string {
 	const out = [
 		"{",
+		`  "$schema": ${JSON.stringify(SCHEMA_URL.href)},`,
 		"  // rackrot config. Everything below is an example or a default, commented out.",
 		"  // Uncomment a block to use it (mind the commas). Project config (.pi/rackrot.json) overrides this file.",
 	];

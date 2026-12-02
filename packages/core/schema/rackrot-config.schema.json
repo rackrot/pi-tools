@@ -1,0 +1,2199 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"title": "rackrot config",
+	"description": "Config of the @rackrot pi packages: `<agentDir>/rackrot/config.json(c)` (global) and `.pi/rackrot.json(c)` (project, which wins unless a setting is global only).",
+	"type": "object",
+	"properties": {
+		"$schema": {
+			"type": "string"
+		},
+		"retrieval": {
+			"type": "object",
+			"properties": {
+				"embedding": {
+					"type": "object",
+					"properties": {
+						"provider": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "onnx"
+								},
+								{
+									"type": "string",
+									"const": "http"
+								},
+								{
+									"type": "string",
+									"const": "none"
+								}
+							],
+							"default": "onnx",
+							"description": "`onnx` runs locally, `http` calls an OpenAI/Cohere-style endpoint, `none` turns it off."
+						},
+						"model": {
+							"type": "string",
+							"default": "Xenova/bge-small-en-v1.5",
+							"description": "Model name or Hugging Face id."
+						},
+						"baseUrl": {
+							"type": "string",
+							"description": "Endpoint; required for `http`."
+						},
+						"apiKeyEnv": {
+							"type": "string",
+							"description": "Name of the environment variable holding the key; keys are never stored here."
+						}
+					},
+					"additionalProperties": false,
+					"description": "The embedding model. Fields left out keep the value below them in the resolution order."
+				},
+				"reranker": {
+					"type": "object",
+					"properties": {
+						"provider": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "onnx"
+								},
+								{
+									"type": "string",
+									"const": "http"
+								},
+								{
+									"type": "string",
+									"const": "none"
+								}
+							],
+							"default": "onnx",
+							"description": "`onnx` runs locally, `http` calls an OpenAI/Cohere-style endpoint, `none` turns it off."
+						},
+						"model": {
+							"type": "string",
+							"default": "Xenova/bge-reranker-base",
+							"description": "Model name or Hugging Face id."
+						},
+						"baseUrl": {
+							"type": "string",
+							"description": "Endpoint; required for `http`."
+						},
+						"apiKeyEnv": {
+							"type": "string",
+							"description": "Name of the environment variable holding the key; keys are never stored here."
+						}
+					},
+					"additionalProperties": false,
+					"description": "The reranker model. Fields left out keep the value below them in the resolution order."
+				},
+				"decision": {
+					"type": "object",
+					"properties": {
+						"enabled": {
+							"type": "boolean",
+							"default": false
+						},
+						"provider": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "typesafe"
+								},
+								{
+									"type": "string",
+									"const": "laya"
+								}
+							],
+							"default": "typesafe",
+							"description": "`typesafe` for any `/v1/systemone` endpoint, `laya` for local ONNX."
+						},
+						"baseUrl": {
+							"type": "string"
+						},
+						"model": {
+							"type": "string",
+							"default": "jev-latest"
+						},
+						"apiKeyEnv": {
+							"type": "string",
+							"description": "Name of the environment variable holding the key."
+						},
+						"threshold": {
+							"type": "number",
+							"minimum": 0,
+							"maximum": 1,
+							"default": 0.5,
+							"description": "Probability at or above which a yes is acted on."
+						}
+					},
+					"additionalProperties": false,
+					"description": "A yes/no decision model."
+				}
+			},
+			"additionalProperties": false,
+			"description": "Models every search stack uses (skill-index, memory, research). Each package can override a field in its own block. Defaults: ONNX bge-small embedding, ONNX bge-reranker-base, decision model off. Global config only: the project layer is ignored.",
+			"x-global-only": true
+		},
+		"modelAliases": {
+			"type": "object",
+			"patternProperties": {
+				"^[^/\\s]+$": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"pattern": "^[^/\\s]+/\\S+$"
+					},
+					"minItems": 1
+				}
+			},
+			"additionalProperties": false,
+			"description": "Alias name to an ordered list of `provider/model`. The first usable entry serves a request; when one runs out of usage the next takes over. Use as `alias/<name>`."
+		},
+		"modelAliasAccounts": {
+			"type": "object",
+			"patternProperties": {
+				"^[^/\\s]+$": {
+					"type": "object",
+					"required": [
+						"from",
+						"apiKey"
+					],
+					"properties": {
+						"from": {
+							"type": "string",
+							"description": "Provider whose models are copied."
+						},
+						"apiKey": {
+							"type": "string",
+							"description": "API key literal, `$ENV_VAR` or `!command`."
+						}
+					},
+					"additionalProperties": false,
+					"description": "A provider cloned under a new name with its own key."
+				}
+			},
+			"additionalProperties": false,
+			"description": "Extra accounts of a provider, so one provider can sit in an alias list more than once."
+		},
+		"modelAliasCooldownMinutes": {
+			"type": "number",
+			"default": 60,
+			"description": "Minutes an alias entry stays out of use after it reports no usage left."
+		},
+		"usage": {
+			"type": "object",
+			"properties": {
+				"enabled": {
+					"type": "boolean",
+					"default": true,
+					"description": "Record tool, skill, agent and command usage in a local sqlite file."
+				}
+			},
+			"additionalProperties": false,
+			"description": "The local usage log behind `/usage`."
+		},
+		"codebaseMemory": {
+			"type": "object",
+			"properties": {
+				"enabled": {
+					"type": "boolean",
+					"default": true,
+					"description": "Start the codebase-memory daemon and index the project at session start (no-op when the CLI is not installed)."
+				}
+			},
+			"additionalProperties": false,
+			"description": "Integration with the codebase-memory-mcp CLI."
+		},
+		"memory": {
+			"type": "object",
+			"properties": {
+				"root": {
+					"type": "string",
+					"description": "Git repo or Obsidian vault root; `~` is expanded. Required for memory to work. Global config only: the project layer is ignored.",
+					"x-global-only": true
+				},
+				"agentDir": {
+					"type": "string",
+					"default": "Agent",
+					"description": "Folder under root where the agent may write: a plain relative path. Global config only: the project layer is ignored.",
+					"x-global-only": true
+				},
+				"projects": {
+					"type": "string",
+					"default": "Projects",
+					"description": "Folder under agentDir holding one subfolder per project. Global config only: the project layer is ignored.",
+					"x-global-only": true
+				},
+				"project": {
+					"type": "string",
+					"description": "Project slug, overriding the one derived from the git remote."
+				},
+				"autoInject": {
+					"type": "boolean",
+					"default": true,
+					"description": "Inject the project Overview and matching notes into the prompt."
+				},
+				"commitIntervalMinutes": {
+					"type": "number",
+					"minimum": 0,
+					"default": 5,
+					"description": "Minutes between vault commits; 0 commits only at session end."
+				},
+				"push": {
+					"anyOf": [
+						{
+							"type": "string",
+							"const": "session"
+						},
+						{
+							"type": "string",
+							"const": "never"
+						}
+					],
+					"default": "session",
+					"description": "`session` pushes at session end; `never` leaves pushing to you."
+				},
+				"injectBudgetChars": {
+					"type": "integer",
+					"minimum": 1,
+					"default": 12000,
+					"description": "Most characters injected into the prompt."
+				},
+				"summary": {
+					"type": "object",
+					"properties": {
+						"enabled": {
+							"type": "boolean",
+							"default": true,
+							"description": "Rewrite each project's Overview prose at session end."
+						},
+						"model": {
+							"anyOf": [
+								{
+									"type": "string",
+									"pattern": "^[^/\\s]+/\\S+$"
+								},
+								{
+									"type": "object",
+									"properties": {
+										"model": {
+											"type": "string",
+											"pattern": "^[^/\\s]+/\\S+$",
+											"description": "`provider/model`."
+										},
+										"id": {
+											"type": "string",
+											"pattern": "^[^/\\s]+/\\S+$",
+											"description": "Used when `model` is not set."
+										},
+										"thinking": {
+											"anyOf": [
+												{
+													"type": "string",
+													"const": "minimal"
+												},
+												{
+													"type": "string",
+													"const": "low"
+												},
+												{
+													"type": "string",
+													"const": "medium"
+												},
+												{
+													"type": "string",
+													"const": "high"
+												},
+												{
+													"type": "string",
+													"const": "xhigh"
+												},
+												{
+													"type": "string",
+													"const": "max"
+												}
+											]
+										}
+									},
+									"additionalProperties": false,
+									"description": "A model with its own thinking level."
+								}
+							],
+							"description": "`provider/model` that writes it. No default and no fallback: without one the summary worker is skipped, never run on the session's model."
+						},
+						"minChanges": {
+							"type": "integer",
+							"minimum": 1,
+							"default": 3,
+							"description": "Notes added, updated or archived since the last summary before the worker runs."
+						},
+						"timeoutSeconds": {
+							"type": "integer",
+							"minimum": 1,
+							"default": 60,
+							"description": "Seconds one summary call may take."
+						}
+					},
+					"additionalProperties": false,
+					"description": "The Overview summary worker."
+				},
+				"capture": {
+					"type": "object",
+					"properties": {
+						"enabled": {
+							"type": "boolean",
+							"default": true,
+							"description": "Capture notes from the conversation in the background."
+						},
+						"model": {
+							"anyOf": [
+								{
+									"type": "string",
+									"pattern": "^[^/\\s]+/\\S+$"
+								},
+								{
+									"type": "object",
+									"properties": {
+										"model": {
+											"type": "string",
+											"pattern": "^[^/\\s]+/\\S+$",
+											"description": "`provider/model`."
+										},
+										"id": {
+											"type": "string",
+											"pattern": "^[^/\\s]+/\\S+$",
+											"description": "Used when `model` is not set."
+										},
+										"thinking": {
+											"anyOf": [
+												{
+													"type": "string",
+													"const": "minimal"
+												},
+												{
+													"type": "string",
+													"const": "low"
+												},
+												{
+													"type": "string",
+													"const": "medium"
+												},
+												{
+													"type": "string",
+													"const": "high"
+												},
+												{
+													"type": "string",
+													"const": "xhigh"
+												},
+												{
+													"type": "string",
+													"const": "max"
+												}
+											]
+										}
+									},
+									"additionalProperties": false,
+									"description": "A model with its own thinking level."
+								}
+							],
+							"description": "Falls back to `summary.model`; with neither, capture is skipped."
+						},
+						"everyTurns": {
+							"type": "integer",
+							"minimum": 1,
+							"default": 10,
+							"description": "Run after this many finished agent runs (one per user message)."
+						},
+						"maxNotes": {
+							"type": "integer",
+							"minimum": 1,
+							"default": 3,
+							"description": "Notes written per run, at most."
+						},
+						"mode": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "auto"
+								},
+								{
+									"type": "string",
+									"const": "stage"
+								}
+							],
+							"default": "auto",
+							"description": "`auto` writes notes; `stage` writes them to the project's Inbox/ for review."
+						},
+						"timeoutSeconds": {
+							"type": "integer",
+							"minimum": 1,
+							"default": 60,
+							"description": "Seconds one capture call may take."
+						}
+					},
+					"additionalProperties": false,
+					"description": "The background capture worker."
+				},
+				"consolidate": {
+					"type": "object",
+					"properties": {
+						"enabled": {
+							"type": "boolean",
+							"default": false,
+							"description": "Allow scheduled consolidation (needs a model and the decision model)."
+						},
+						"model": {
+							"anyOf": [
+								{
+									"type": "string",
+									"pattern": "^[^/\\s]+/\\S+$"
+								},
+								{
+									"type": "object",
+									"properties": {
+										"model": {
+											"type": "string",
+											"pattern": "^[^/\\s]+/\\S+$",
+											"description": "`provider/model`."
+										},
+										"id": {
+											"type": "string",
+											"pattern": "^[^/\\s]+/\\S+$",
+											"description": "Used when `model` is not set."
+										},
+										"thinking": {
+											"anyOf": [
+												{
+													"type": "string",
+													"const": "minimal"
+												},
+												{
+													"type": "string",
+													"const": "low"
+												},
+												{
+													"type": "string",
+													"const": "medium"
+												},
+												{
+													"type": "string",
+													"const": "high"
+												},
+												{
+													"type": "string",
+													"const": "xhigh"
+												},
+												{
+													"type": "string",
+													"const": "max"
+												}
+											]
+										}
+									},
+									"additionalProperties": false,
+									"description": "A model with its own thinking level."
+								}
+							],
+							"description": "Writes merged notes. Falls back to `summary.model`; with neither, duplicates are only listed for review."
+						},
+						"mode": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "auto"
+								},
+								{
+									"type": "string",
+									"const": "review"
+								}
+							],
+							"default": "auto",
+							"description": "`auto` applies verdicts above `autoThreshold`; `review` applies nothing and lists every verdict in Inbox/."
+						},
+						"schedule": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "manual"
+								},
+								{
+									"type": "string",
+									"const": "daily"
+								},
+								{
+									"type": "string",
+									"const": "weekly"
+								},
+								{
+									"type": "string",
+									"const": "monthly"
+								}
+							],
+							"default": "manual",
+							"description": "How often the job runs once its timer is installed."
+						},
+						"scheduleTime": {
+							"type": "string",
+							"pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+							"default": "03:00",
+							"description": "Local HH:MM."
+						},
+						"scheduleDay": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "mon"
+								},
+								{
+									"type": "string",
+									"const": "tue"
+								},
+								{
+									"type": "string",
+									"const": "wed"
+								},
+								{
+									"type": "string",
+									"const": "thu"
+								},
+								{
+									"type": "string",
+									"const": "fri"
+								},
+								{
+									"type": "string",
+									"const": "sat"
+								},
+								{
+									"type": "string",
+									"const": "sun"
+								}
+							],
+							"default": "mon",
+							"description": "Weekday of a weekly run."
+						},
+						"scheduleDayOfMonth": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 28,
+							"default": 1,
+							"description": "Day of a monthly run."
+						},
+						"minDays": {
+							"deprecated": true,
+							"description": "Ignored; use `schedule`."
+						},
+						"autoThreshold": {
+							"type": "number",
+							"minimum": 0,
+							"maximum": 1,
+							"default": 0.9,
+							"description": "Verdicts at or above this probability are applied automatically."
+						},
+						"reviewThreshold": {
+							"type": "number",
+							"minimum": 0,
+							"maximum": 1,
+							"default": 0.6,
+							"description": "Verdicts from here up to `autoThreshold` are listed for review. Capped at `autoThreshold`."
+						},
+						"maxChanges": {
+							"type": "integer",
+							"minimum": 1,
+							"description": "Cap on model-driven changes per run; unset means uncapped."
+						},
+						"supersededDays": {
+							"type": "integer",
+							"minimum": 1,
+							"default": 30,
+							"description": "Days a superseded note stays before it is archived."
+						},
+						"logDays": {
+							"type": "integer",
+							"minimum": 1,
+							"default": 90,
+							"description": "Days of log notes kept before they are archived."
+						},
+						"logRetentionDays": {
+							"type": "integer",
+							"minimum": 1,
+							"default": 15,
+							"description": "Days archived log notes are kept before deletion."
+						},
+						"decay": {
+							"type": "object",
+							"patternProperties": {
+								"^[1-9][0-9]*$": {
+									"type": "integer",
+									"minimum": 1
+								}
+							},
+							"additionalProperties": false,
+							"description": "Days unused to importance points lost; the largest threshold reached applies.",
+							"default": {
+								"7": 1,
+								"30": 2,
+								"90": 3,
+								"180": 4
+							}
+						},
+						"usage": {
+							"type": "object",
+							"properties": {
+								"promoteSessions": {
+									"type": "integer",
+									"minimum": 1,
+									"default": 3,
+									"description": "Sessions that used a note within the window to promote it."
+								},
+								"promoteWindowDays": {
+									"type": "integer",
+									"minimum": 1,
+									"default": 7,
+									"description": "Window for promotion."
+								},
+								"tierUpProjects": {
+									"type": "integer",
+									"minimum": 1,
+									"default": 2,
+									"description": "Projects that used a project note to move it up a tier."
+								},
+								"tierUpWindowDays": {
+									"type": "integer",
+									"minimum": 1,
+									"default": 30,
+									"description": "Window for moving up a tier."
+								},
+								"tierDownDays": {
+									"type": "integer",
+									"minimum": 1,
+									"default": 30,
+									"description": "Days unused before a note is proposed for a lower tier."
+								}
+							},
+							"additionalProperties": false,
+							"description": "Promotion and tier moves from the usage log."
+						},
+						"topic": {
+							"type": "object",
+							"properties": {
+								"minNotes": {
+									"type": "integer",
+									"minimum": 1,
+									"default": 3,
+									"description": "Small notes sharing a tag before they are merged into a topic note."
+								},
+								"maxChars": {
+									"type": "integer",
+									"minimum": 1,
+									"default": 4000,
+									"description": "Longest topic note."
+								},
+								"smallChars": {
+									"type": "integer",
+									"minimum": 1,
+									"default": 400,
+									"description": "A note at or under this length counts as small."
+								}
+							},
+							"additionalProperties": false,
+							"description": "Combining small notes that share a tag into one topic note."
+						},
+						"lifecycle": {
+							"type": "object",
+							"properties": {
+								"delete": {
+									"type": "boolean",
+									"default": true,
+									"description": "Delete archived notes after their importance's number of days; the first batch needs your approval."
+								},
+								"deleteAfterDays": {
+									"type": "object",
+									"patternProperties": {
+										"^[1-9][0-9]*$": {
+											"type": "integer",
+											"minimum": 1
+										}
+									},
+									"additionalProperties": false,
+									"description": "Days in the archive before deletion, by stored importance (1-5). Importances not listed are never deleted.",
+									"default": {
+										"1": 30,
+										"2": 90,
+										"3": 180
+									}
+								}
+							},
+							"additionalProperties": false,
+							"description": "What happens to archived notes."
+						},
+						"timeoutSeconds": {
+							"type": "integer",
+							"minimum": 1,
+							"default": 120,
+							"description": "Seconds one consolidation call may take."
+						},
+						"validate": {
+							"type": "object",
+							"properties": {
+								"enabled": {
+									"type": "boolean",
+									"default": false,
+									"description": "Second pass over the review inbox by a separate model."
+								},
+								"model": {
+									"anyOf": [
+										{
+											"type": "string",
+											"pattern": "^[^/\\s]+/\\S+$"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"model": {
+													"type": "string",
+													"pattern": "^[^/\\s]+/\\S+$",
+													"description": "`provider/model`."
+												},
+												"id": {
+													"type": "string",
+													"pattern": "^[^/\\s]+/\\S+$",
+													"description": "Used when `model` is not set."
+												},
+												"thinking": {
+													"anyOf": [
+														{
+															"type": "string",
+															"const": "minimal"
+														},
+														{
+															"type": "string",
+															"const": "low"
+														},
+														{
+															"type": "string",
+															"const": "medium"
+														},
+														{
+															"type": "string",
+															"const": "high"
+														},
+														{
+															"type": "string",
+															"const": "xhigh"
+														},
+														{
+															"type": "string",
+															"const": "max"
+														}
+													]
+												}
+											},
+											"additionalProperties": false,
+											"description": "A model with its own thinking level."
+										}
+									],
+									"description": "No default and no fallback, not even to the consolidate model: the check must be independent."
+								},
+								"maxPerRun": {
+									"type": "integer",
+									"minimum": 1,
+									"default": 20,
+									"description": "Validator calls per project and run, at most."
+								},
+								"timeoutSeconds": {
+									"type": "integer",
+									"minimum": 1,
+									"default": 120,
+									"description": "Seconds one validator call may take."
+								}
+							},
+							"additionalProperties": false,
+							"description": "Second-opinion validation of review items."
+						}
+					},
+					"additionalProperties": false,
+					"description": "Cleaning up agent notes: archive, supersede, promote, decay, tag, merge and queue for review."
+				},
+				"tags": {
+					"type": "object",
+					"properties": {
+						"vocabulary": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							},
+							"default": [],
+							"description": "Tags added to the built-in vocabulary the models prefer. Kebab-cased, at most 5 per note."
+						}
+					},
+					"additionalProperties": false,
+					"description": "Tag vocabulary."
+				},
+				"embedding": {
+					"type": "object",
+					"properties": {
+						"provider": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "onnx"
+								},
+								{
+									"type": "string",
+									"const": "http"
+								},
+								{
+									"type": "string",
+									"const": "none"
+								}
+							],
+							"default": "onnx",
+							"description": "`onnx` runs locally, `http` calls an OpenAI/Cohere-style endpoint, `none` turns it off."
+						},
+						"model": {
+							"type": "string",
+							"default": "Xenova/bge-small-en-v1.5",
+							"description": "Model name or Hugging Face id."
+						},
+						"baseUrl": {
+							"type": "string",
+							"description": "Endpoint; required for `http`."
+						},
+						"apiKeyEnv": {
+							"type": "string",
+							"description": "Name of the environment variable holding the key; keys are never stored here."
+						}
+					},
+					"additionalProperties": false,
+					"description": "Overrides `retrieval.embedding` for memory. Fields left out keep the value below them in the resolution order. Global config only: the project layer is ignored.",
+					"x-global-only": true
+				},
+				"reranker": {
+					"type": "object",
+					"properties": {
+						"provider": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "onnx"
+								},
+								{
+									"type": "string",
+									"const": "http"
+								},
+								{
+									"type": "string",
+									"const": "none"
+								}
+							],
+							"default": "none",
+							"description": "`onnx` runs locally, `http` calls an OpenAI/Cohere-style endpoint, `none` turns it off."
+						},
+						"model": {
+							"type": "string",
+							"default": "Xenova/bge-reranker-base",
+							"description": "Model name or Hugging Face id."
+						},
+						"baseUrl": {
+							"type": "string",
+							"description": "Endpoint; required for `http`."
+						},
+						"apiKeyEnv": {
+							"type": "string",
+							"description": "Name of the environment variable holding the key; keys are never stored here."
+						}
+					},
+					"additionalProperties": false,
+					"description": "Overrides `retrieval.reranker` for memory. Memory does not rerank unless one is configured. Fields left out keep the value below them in the resolution order. Global config only: the project layer is ignored.",
+					"x-global-only": true
+				},
+				"decision": {
+					"type": "object",
+					"properties": {
+						"enabled": {
+							"type": "boolean",
+							"default": false
+						},
+						"provider": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "typesafe"
+								},
+								{
+									"type": "string",
+									"const": "laya"
+								}
+							],
+							"default": "typesafe",
+							"description": "`typesafe` for any `/v1/systemone` endpoint, `laya` for local ONNX."
+						},
+						"baseUrl": {
+							"type": "string"
+						},
+						"model": {
+							"type": "string",
+							"default": "jev-latest"
+						},
+						"apiKeyEnv": {
+							"type": "string",
+							"description": "Name of the environment variable holding the key."
+						},
+						"threshold": {
+							"type": "number",
+							"minimum": 0,
+							"maximum": 1,
+							"default": 0.5,
+							"description": "Probability at or above which a yes is acted on."
+						},
+						"injectionThreshold": {
+							"type": "number",
+							"minimum": 0,
+							"maximum": 1,
+							"default": 0.7,
+							"description": "Blocking a write needs more certainty than advice does."
+						}
+					},
+					"additionalProperties": false,
+					"description": "A yes/no decision model. Global config only: the project layer is ignored.",
+					"x-global-only": true
+				}
+			},
+			"additionalProperties": false,
+			"description": "The memory vault: where notes live, what is injected, and the background workers."
+		},
+		"skillIndex": {
+			"type": "object",
+			"properties": {
+				"default": {
+					"anyOf": [
+						{
+							"type": "string",
+							"const": "full"
+						},
+						{
+							"type": "string",
+							"const": "description"
+						},
+						{
+							"type": "string",
+							"const": "title"
+						},
+						{
+							"type": "string",
+							"const": "hidden"
+						}
+					],
+					"default": "title",
+					"description": "Mode for skills with no entry in `skills`."
+				},
+				"skills": {
+					"type": "object",
+					"patternProperties": {
+						"^.+$": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "full"
+								},
+								{
+									"type": "string",
+									"const": "description"
+								},
+								{
+									"type": "string",
+									"const": "title"
+								},
+								{
+									"type": "string",
+									"const": "hidden"
+								}
+							],
+							"description": "`full`: the whole SKILL.md body in the system prompt. `description`: name, description and path (pi's default). `title`: name only. `hidden`: nothing; found only through `skill_search`."
+						}
+					},
+					"additionalProperties": false,
+					"description": "Mode per skill: an exact name or a `*` glob. Exact names win, then the longest matching glob."
+				},
+				"limit": {
+					"type": "integer",
+					"minimum": 1,
+					"default": 5,
+					"description": "Most results `skill_search` returns."
+				},
+				"embedding": {
+					"type": "object",
+					"properties": {
+						"provider": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "onnx"
+								},
+								{
+									"type": "string",
+									"const": "http"
+								},
+								{
+									"type": "string",
+									"const": "none"
+								}
+							],
+							"default": "onnx",
+							"description": "`onnx` runs locally, `http` calls an OpenAI/Cohere-style endpoint, `none` turns it off."
+						},
+						"model": {
+							"type": "string",
+							"default": "Xenova/bge-small-en-v1.5",
+							"description": "Model name or Hugging Face id."
+						},
+						"baseUrl": {
+							"type": "string",
+							"description": "Endpoint; required for `http`."
+						},
+						"apiKeyEnv": {
+							"type": "string",
+							"description": "Name of the environment variable holding the key; keys are never stored here."
+						}
+					},
+					"additionalProperties": false,
+					"description": "Overrides `retrieval.embedding` for skill search. Fields left out keep the value below them in the resolution order. Global config only: the project layer is ignored.",
+					"x-global-only": true
+				},
+				"reranker": {
+					"type": "object",
+					"properties": {
+						"provider": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "onnx"
+								},
+								{
+									"type": "string",
+									"const": "http"
+								},
+								{
+									"type": "string",
+									"const": "none"
+								}
+							],
+							"default": "onnx",
+							"description": "`onnx` runs locally, `http` calls an OpenAI/Cohere-style endpoint, `none` turns it off."
+						},
+						"model": {
+							"type": "string",
+							"default": "Xenova/bge-reranker-base",
+							"description": "Model name or Hugging Face id."
+						},
+						"baseUrl": {
+							"type": "string",
+							"description": "Endpoint; required for `http`."
+						},
+						"apiKeyEnv": {
+							"type": "string",
+							"description": "Name of the environment variable holding the key; keys are never stored here."
+						}
+					},
+					"additionalProperties": false,
+					"description": "Overrides `retrieval.reranker` for skill search. Fields left out keep the value below them in the resolution order. Global config only: the project layer is ignored.",
+					"x-global-only": true
+				},
+				"decision": {
+					"type": "object",
+					"properties": {
+						"enabled": {
+							"type": "boolean",
+							"default": false
+						},
+						"provider": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "typesafe"
+								},
+								{
+									"type": "string",
+									"const": "laya"
+								}
+							],
+							"default": "typesafe",
+							"description": "`typesafe` for any `/v1/systemone` endpoint, `laya` for local ONNX."
+						},
+						"baseUrl": {
+							"type": "string"
+						},
+						"model": {
+							"type": "string",
+							"default": "jev-latest"
+						},
+						"apiKeyEnv": {
+							"type": "string",
+							"description": "Name of the environment variable holding the key."
+						},
+						"threshold": {
+							"type": "number",
+							"minimum": 0,
+							"maximum": 1,
+							"default": 0.5,
+							"description": "Probability at or above which a yes is acted on."
+						}
+					},
+					"additionalProperties": false,
+					"description": "A yes/no decision model. Global config only: the project layer is ignored.",
+					"x-global-only": true
+				}
+			},
+			"additionalProperties": false,
+			"description": "How much of each skill the system prompt carries, and how skills are searched."
+		},
+		"wiki": {
+			"type": "object",
+			"properties": {
+				"enabled": {
+					"type": "boolean",
+					"default": false,
+					"description": "Ingest finished sessions into the wiki."
+				},
+				"name": {
+					"type": "string",
+					"pattern": "^[^\\\\/.][^\\\\/]*$",
+					"default": "Wiki",
+					"description": "Folder name under the memory root: one segment, no separators, no leading dot, and not the memory agent folder. Global config only: the project layer is ignored.",
+					"x-global-only": true
+				},
+				"model": {
+					"anyOf": [
+						{
+							"type": "string",
+							"pattern": "^[^/\\s]+/\\S+$"
+						},
+						{
+							"type": "object",
+							"properties": {
+								"model": {
+									"type": "string",
+									"pattern": "^[^/\\s]+/\\S+$",
+									"description": "`provider/model`."
+								},
+								"id": {
+									"type": "string",
+									"pattern": "^[^/\\s]+/\\S+$",
+									"description": "Used when `model` is not set."
+								},
+								"thinking": {
+									"anyOf": [
+										{
+											"type": "string",
+											"const": "minimal"
+										},
+										{
+											"type": "string",
+											"const": "low"
+										},
+										{
+											"type": "string",
+											"const": "medium"
+										},
+										{
+											"type": "string",
+											"const": "high"
+										},
+										{
+											"type": "string",
+											"const": "xhigh"
+										},
+										{
+											"type": "string",
+											"const": "max"
+										}
+									]
+								}
+							},
+							"additionalProperties": false,
+							"description": "A model with its own thinking level."
+						}
+					],
+					"description": "Concrete `provider/model` that writes pages. No default and no fallback to the session model; an `alias/...` entry is ignored."
+				},
+				"maxPagesPerIngest": {
+					"type": "integer",
+					"minimum": 1,
+					"default": 10,
+					"description": "Pages written per ingest, at most."
+				},
+				"maxCharsPerRun": {
+					"type": "integer",
+					"minimum": 1,
+					"default": 120000,
+					"description": "Transcript characters ingested per drain; the rest stays queued."
+				},
+				"schedule": {
+					"anyOf": [
+						{
+							"type": "string",
+							"const": "manual"
+						},
+						{
+							"type": "string",
+							"const": "daily"
+						},
+						{
+							"type": "string",
+							"const": "weekly"
+						},
+						{
+							"type": "string",
+							"const": "monthly"
+						}
+					],
+					"default": "manual",
+					"description": "How often the job runs once its timer is installed."
+				},
+				"scheduleTime": {
+					"type": "string",
+					"pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+					"default": "03:00",
+					"description": "Local HH:MM."
+				},
+				"scheduleDay": {
+					"anyOf": [
+						{
+							"type": "string",
+							"const": "mon"
+						},
+						{
+							"type": "string",
+							"const": "tue"
+						},
+						{
+							"type": "string",
+							"const": "wed"
+						},
+						{
+							"type": "string",
+							"const": "thu"
+						},
+						{
+							"type": "string",
+							"const": "fri"
+						},
+						{
+							"type": "string",
+							"const": "sat"
+						},
+						{
+							"type": "string",
+							"const": "sun"
+						}
+					],
+					"default": "mon",
+					"description": "Weekday of a weekly run."
+				},
+				"scheduleDayOfMonth": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 28,
+					"default": 1,
+					"description": "Day of a monthly run."
+				}
+			},
+			"additionalProperties": false,
+			"description": "The LLM wiki built from finished sessions, next to the memory vault's agent folder."
+		},
+		"research": {
+			"type": "object",
+			"properties": {
+				"email": {
+					"type": "string",
+					"format": "email",
+					"description": "Sent to ecosyste.ms in the User-Agent (`mailto:`) to join its higher rate limit; never sent to other hosts. Invalid addresses are ignored."
+				},
+				"check": {
+					"type": "object",
+					"properties": {
+						"schedule": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "manual"
+								},
+								{
+									"type": "string",
+									"const": "daily"
+								},
+								{
+									"type": "string",
+									"const": "weekly"
+								},
+								{
+									"type": "string",
+									"const": "monthly"
+								}
+							],
+							"default": "manual",
+							"description": "How often the job runs once its timer is installed."
+						},
+						"scheduleTime": {
+							"type": "string",
+							"pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+							"default": "03:00",
+							"description": "Local HH:MM."
+						},
+						"scheduleDay": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "mon"
+								},
+								{
+									"type": "string",
+									"const": "tue"
+								},
+								{
+									"type": "string",
+									"const": "wed"
+								},
+								{
+									"type": "string",
+									"const": "thu"
+								},
+								{
+									"type": "string",
+									"const": "fri"
+								},
+								{
+									"type": "string",
+									"const": "sat"
+								},
+								{
+									"type": "string",
+									"const": "sun"
+								}
+							],
+							"default": "mon",
+							"description": "Weekday of a weekly run."
+						},
+						"scheduleDayOfMonth": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 28,
+							"default": 1,
+							"description": "Day of a monthly run."
+						}
+					},
+					"additionalProperties": false,
+					"description": "When `pi-research check` runs, once its timer is installed."
+				},
+				"embedding": {
+					"type": "object",
+					"properties": {
+						"provider": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "onnx"
+								},
+								{
+									"type": "string",
+									"const": "http"
+								},
+								{
+									"type": "string",
+									"const": "none"
+								}
+							],
+							"default": "onnx",
+							"description": "`onnx` runs locally, `http` calls an OpenAI/Cohere-style endpoint, `none` turns it off."
+						},
+						"model": {
+							"type": "string",
+							"default": "Xenova/bge-small-en-v1.5",
+							"description": "Model name or Hugging Face id."
+						},
+						"baseUrl": {
+							"type": "string",
+							"description": "Endpoint; required for `http`."
+						},
+						"apiKeyEnv": {
+							"type": "string",
+							"description": "Name of the environment variable holding the key; keys are never stored here."
+						}
+					},
+					"additionalProperties": false,
+					"description": "Overrides `retrieval.embedding` for research. Fields left out keep the value below them in the resolution order."
+				},
+				"reranker": {
+					"type": "object",
+					"properties": {
+						"provider": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "onnx"
+								},
+								{
+									"type": "string",
+									"const": "http"
+								},
+								{
+									"type": "string",
+									"const": "none"
+								}
+							],
+							"default": "onnx",
+							"description": "`onnx` runs locally, `http` calls an OpenAI/Cohere-style endpoint, `none` turns it off."
+						},
+						"model": {
+							"type": "string",
+							"default": "Xenova/bge-reranker-base",
+							"description": "Model name or Hugging Face id."
+						},
+						"baseUrl": {
+							"type": "string",
+							"description": "Endpoint; required for `http`."
+						},
+						"apiKeyEnv": {
+							"type": "string",
+							"description": "Name of the environment variable holding the key; keys are never stored here."
+						}
+					},
+					"additionalProperties": false,
+					"description": "Overrides `retrieval.reranker` for research. Fields left out keep the value below them in the resolution order."
+				}
+			},
+			"additionalProperties": false,
+			"description": "Recorded research: the registry email, the version-check schedule and the search models. Global config only: the project layer is ignored.",
+			"x-global-only": true
+		},
+		"council": {
+			"type": "object",
+			"properties": {
+				"maxFileBytes": {
+					"type": "number",
+					"exclusiveMinimum": 0,
+					"default": 100000,
+					"description": "Per-file cap when `files` are embedded in a question."
+				},
+				"secondOpinion": {
+					"type": "object",
+					"properties": {
+						"enabled": {
+							"type": "boolean",
+							"default": true,
+							"description": "Register the `second_opinion` tool."
+						},
+						"model": {
+							"anyOf": [
+								{
+									"type": "string",
+									"pattern": "^[^/\\s]+/\\S+$"
+								},
+								{
+									"type": "object",
+									"properties": {
+										"model": {
+											"type": "string",
+											"pattern": "^[^/\\s]+/\\S+$",
+											"description": "`provider/model`."
+										},
+										"id": {
+											"type": "string",
+											"pattern": "^[^/\\s]+/\\S+$",
+											"description": "Used when `model` is not set."
+										},
+										"thinking": {
+											"anyOf": [
+												{
+													"type": "string",
+													"const": "minimal"
+												},
+												{
+													"type": "string",
+													"const": "low"
+												},
+												{
+													"type": "string",
+													"const": "medium"
+												},
+												{
+													"type": "string",
+													"const": "high"
+												},
+												{
+													"type": "string",
+													"const": "xhigh"
+												},
+												{
+													"type": "string",
+													"const": "max"
+												}
+											]
+										}
+									},
+									"additionalProperties": false,
+									"description": "A model with its own thinking level."
+								}
+							],
+							"description": "Default model. Unset uses the session's current model."
+						},
+						"thinking": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "minimal"
+								},
+								{
+									"type": "string",
+									"const": "low"
+								},
+								{
+									"type": "string",
+									"const": "medium"
+								},
+								{
+									"type": "string",
+									"const": "high"
+								},
+								{
+									"type": "string",
+									"const": "xhigh"
+								},
+								{
+									"type": "string",
+									"const": "max"
+								}
+							],
+							"description": "Thinking level for the default model."
+						},
+						"models": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"properties": {
+									"id": {
+										"type": "string",
+										"description": "Name the agent passes as `model`; defaults to the model string."
+									},
+									"model": {
+										"type": "string",
+										"pattern": "^[^/\\s]+/\\S+$",
+										"description": "`provider/model`."
+									},
+									"thinking": {
+										"anyOf": [
+											{
+												"type": "string",
+												"const": "minimal"
+											},
+											{
+												"type": "string",
+												"const": "low"
+											},
+											{
+												"type": "string",
+												"const": "medium"
+											},
+											{
+												"type": "string",
+												"const": "high"
+											},
+											{
+												"type": "string",
+												"const": "xhigh"
+											},
+											{
+												"type": "string",
+												"const": "max"
+											}
+										],
+										"description": "Thinking level."
+									},
+									"useWhen": {
+										"type": "string",
+										"description": "When the agent should pick this model over the default."
+									}
+								},
+								"additionalProperties": false,
+								"description": "One model the agent can ask."
+							},
+							"description": "Models the agent may choose instead of the default."
+						},
+						"systemPrompt": {
+							"type": "string",
+							"description": "Replaces the reviewer's system prompt."
+						},
+						"maxTokens": {
+							"type": "number",
+							"exclusiveMinimum": 0,
+							"description": "Output token cap."
+						},
+						"timeoutSeconds": {
+							"type": "number",
+							"exclusiveMinimum": 0,
+							"default": 300,
+							"description": "Seconds one call may take."
+						}
+					},
+					"additionalProperties": false,
+					"description": "The `second_opinion` tool: one model critiques a plan or diff."
+				},
+				"council": {
+					"type": "object",
+					"properties": {
+						"enabled": {
+							"type": "boolean",
+							"default": true,
+							"description": "Register the `council` tool."
+						},
+						"defaultPreset": {
+							"type": "string",
+							"default": "default",
+							"description": "Preset used when the agent names none."
+						},
+						"presets": {
+							"type": "object",
+							"patternProperties": {
+								"^.+$": {
+									"type": "object",
+									"properties": {
+										"useWhen": {
+											"type": "string",
+											"description": "When the agent should pick this preset; shown in the tool description."
+										},
+										"councillors": {
+											"type": "object",
+											"patternProperties": {
+												"^.+$": {
+													"type": "object",
+													"properties": {
+														"model": {
+															"anyOf": [
+																{
+																	"type": "string",
+																	"pattern": "^[^/\\s]+/\\S+$"
+																},
+																{
+																	"type": "object",
+																	"properties": {
+																		"model": {
+																			"type": "string",
+																			"pattern": "^[^/\\s]+/\\S+$",
+																			"description": "`provider/model`."
+																		},
+																		"id": {
+																			"type": "string",
+																			"pattern": "^[^/\\s]+/\\S+$",
+																			"description": "Used when `model` is not set."
+																		},
+																		"thinking": {
+																			"anyOf": [
+																				{
+																					"type": "string",
+																					"const": "minimal"
+																				},
+																				{
+																					"type": "string",
+																					"const": "low"
+																				},
+																				{
+																					"type": "string",
+																					"const": "medium"
+																				},
+																				{
+																					"type": "string",
+																					"const": "high"
+																				},
+																				{
+																					"type": "string",
+																					"const": "xhigh"
+																				},
+																				{
+																					"type": "string",
+																					"const": "max"
+																				}
+																			]
+																		}
+																	},
+																	"additionalProperties": false,
+																	"description": "A model with its own thinking level."
+																},
+																{
+																	"type": "array",
+																	"items": {
+																		"anyOf": [
+																			{
+																				"type": "string",
+																				"pattern": "^[^/\\s]+/\\S+$"
+																			},
+																			{
+																				"type": "object",
+																				"properties": {
+																					"model": {
+																						"type": "string",
+																						"pattern": "^[^/\\s]+/\\S+$",
+																						"description": "`provider/model`."
+																					},
+																					"id": {
+																						"type": "string",
+																						"pattern": "^[^/\\s]+/\\S+$",
+																						"description": "Used when `model` is not set."
+																					},
+																					"thinking": {
+																						"anyOf": [
+																							{
+																								"type": "string",
+																								"const": "minimal"
+																							},
+																							{
+																								"type": "string",
+																								"const": "low"
+																							},
+																							{
+																								"type": "string",
+																								"const": "medium"
+																							},
+																							{
+																								"type": "string",
+																								"const": "high"
+																							},
+																							{
+																								"type": "string",
+																								"const": "xhigh"
+																							},
+																							{
+																								"type": "string",
+																								"const": "max"
+																							}
+																						]
+																					}
+																				},
+																				"additionalProperties": false,
+																				"description": "A model with its own thinking level."
+																			}
+																		]
+																	},
+																	"minItems": 1
+																}
+															],
+															"description": "The councillor's model. A single model, or an array tried in order: the next is used when one fails."
+														},
+														"thinking": {
+															"anyOf": [
+																{
+																	"type": "string",
+																	"const": "minimal"
+																},
+																{
+																	"type": "string",
+																	"const": "low"
+																},
+																{
+																	"type": "string",
+																	"const": "medium"
+																},
+																{
+																	"type": "string",
+																	"const": "high"
+																},
+																{
+																	"type": "string",
+																	"const": "xhigh"
+																},
+																{
+																	"type": "string",
+																	"const": "max"
+																}
+															],
+															"description": "Thinking level for entries that do not set their own."
+														},
+														"prompt": {
+															"type": "string",
+															"description": "Role guidance appended to this councillor's system prompt."
+														}
+													},
+													"additionalProperties": false,
+													"description": "One councillor. Ignored when it has no valid model."
+												}
+											},
+											"additionalProperties": false,
+											"description": "Councillors by name; they run in parallel."
+										}
+									},
+									"additionalProperties": false,
+									"description": "A named set of councillors."
+								}
+							},
+							"additionalProperties": false,
+							"description": "Presets by name."
+						},
+						"synthesizer": {
+							"type": "object",
+							"properties": {
+								"enabled": {
+									"type": "boolean",
+									"default": true,
+									"description": "`false` returns the raw councillor answers for the calling agent to synthesize."
+								},
+								"model": {
+									"anyOf": [
+										{
+											"type": "string",
+											"pattern": "^[^/\\s]+/\\S+$"
+										},
+										{
+											"type": "object",
+											"properties": {
+												"model": {
+													"type": "string",
+													"pattern": "^[^/\\s]+/\\S+$",
+													"description": "`provider/model`."
+												},
+												"id": {
+													"type": "string",
+													"pattern": "^[^/\\s]+/\\S+$",
+													"description": "Used when `model` is not set."
+												},
+												"thinking": {
+													"anyOf": [
+														{
+															"type": "string",
+															"const": "minimal"
+														},
+														{
+															"type": "string",
+															"const": "low"
+														},
+														{
+															"type": "string",
+															"const": "medium"
+														},
+														{
+															"type": "string",
+															"const": "high"
+														},
+														{
+															"type": "string",
+															"const": "xhigh"
+														},
+														{
+															"type": "string",
+															"const": "max"
+														}
+													]
+												}
+											},
+											"additionalProperties": false,
+											"description": "A model with its own thinking level."
+										},
+										{
+											"type": "array",
+											"items": {
+												"anyOf": [
+													{
+														"type": "string",
+														"pattern": "^[^/\\s]+/\\S+$"
+													},
+													{
+														"type": "object",
+														"properties": {
+															"model": {
+																"type": "string",
+																"pattern": "^[^/\\s]+/\\S+$",
+																"description": "`provider/model`."
+															},
+															"id": {
+																"type": "string",
+																"pattern": "^[^/\\s]+/\\S+$",
+																"description": "Used when `model` is not set."
+															},
+															"thinking": {
+																"anyOf": [
+																	{
+																		"type": "string",
+																		"const": "minimal"
+																	},
+																	{
+																		"type": "string",
+																		"const": "low"
+																	},
+																	{
+																		"type": "string",
+																		"const": "medium"
+																	},
+																	{
+																		"type": "string",
+																		"const": "high"
+																	},
+																	{
+																		"type": "string",
+																		"const": "xhigh"
+																	},
+																	{
+																		"type": "string",
+																		"const": "max"
+																	}
+																]
+															}
+														},
+														"additionalProperties": false,
+														"description": "A model with its own thinking level."
+													}
+												]
+											},
+											"minItems": 1
+										}
+									],
+									"description": "The synthesizer's model. A single model, or an array tried in order: the next is used when one fails."
+								},
+								"thinking": {
+									"anyOf": [
+										{
+											"type": "string",
+											"const": "minimal"
+										},
+										{
+											"type": "string",
+											"const": "low"
+										},
+										{
+											"type": "string",
+											"const": "medium"
+										},
+										{
+											"type": "string",
+											"const": "high"
+										},
+										{
+											"type": "string",
+											"const": "xhigh"
+										},
+										{
+											"type": "string",
+											"const": "max"
+										}
+									],
+									"description": "Thinking level for entries that do not set their own."
+								},
+								"prompt": {
+									"type": "string",
+									"description": "Replaces the synthesizer's system prompt."
+								}
+							},
+							"additionalProperties": false,
+							"description": "Merges the councillors' answers into one list of issues."
+						},
+						"councillorPrompt": {
+							"type": "string",
+							"description": "Replaces the councillors' shared system prompt."
+						},
+						"maxTokens": {
+							"type": "number",
+							"exclusiveMinimum": 0,
+							"description": "Output token cap."
+						},
+						"timeoutSeconds": {
+							"type": "number",
+							"exclusiveMinimum": 0,
+							"default": 300,
+							"description": "Seconds one call may take."
+						}
+					},
+					"additionalProperties": false,
+					"description": "The `council` tool: several models review in parallel, one synthesizes."
+				}
+			},
+			"additionalProperties": false,
+			"description": "Second opinions and councils from other models."
+		},
+		"forgejoMcp": {
+			"type": "object",
+			"properties": {
+				"enabled": {
+					"type": "boolean",
+					"default": false,
+					"description": "Off unless a layer sets it; the global config can hold host and token while each project opts in."
+				},
+				"host": {
+					"type": "string",
+					"description": "Bare hostname serving forgejo-mcp at /mcp, e.g. git.example.com. Nothing happens without it."
+				},
+				"token": {
+					"type": "string",
+					"default": "${FORGEJO_TOKEN}",
+					"description": "Access token: a literal, `${ENV}`, or `!command` that prints it."
+				},
+				"exposure": {
+					"anyOf": [
+						{
+							"type": "string",
+							"const": "direct"
+						},
+						{
+							"type": "string",
+							"const": "codemode"
+						},
+						{
+							"type": "string",
+							"const": "deferred"
+						},
+						{
+							"type": "string",
+							"const": "hidden"
+						}
+					],
+					"default": "deferred",
+					"description": "How the server's tools are offered."
+				},
+				"curate": {
+					"type": "boolean",
+					"default": true,
+					"description": "Hide the tools that are not about repository work (notifications, orgs, teams, webhooks, wiki, time tracking, repo create and fork)."
+				},
+				"toolExposure": {
+					"type": "object",
+					"patternProperties": {
+						"^.+$": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "direct"
+								},
+								{
+									"type": "string",
+									"const": "codemode"
+								},
+								{
+									"type": "string",
+									"const": "deferred"
+								},
+								{
+									"type": "string",
+									"const": "hidden"
+								}
+							],
+							"description": "`direct`: tools in the prompt. `codemode`: callable from codemode. `deferred`: found by `tool_search`. `hidden`: not available."
+						}
+					},
+					"additionalProperties": false,
+					"description": "Per-tool exposure, by tool name or `*` glob; merged over the curated defaults."
+				}
+			},
+			"additionalProperties": false,
+			"description": "The Forgejo MCP server."
+		},
+		"agentOverrides": {
+			"type": "object",
+			"patternProperties": {
+				"^.+$": {
+					"type": "object",
+					"properties": {
+						"model": {
+							"type": "string",
+							"description": "Model for this agent type, e.g. `provider/model` or an alias."
+						},
+						"thinking": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "off"
+								},
+								{
+									"type": "string",
+									"const": "minimal"
+								},
+								{
+									"type": "string",
+									"const": "low"
+								},
+								{
+									"type": "string",
+									"const": "medium"
+								},
+								{
+									"type": "string",
+									"const": "high"
+								},
+								{
+									"type": "string",
+									"const": "xhigh"
+								},
+								{
+									"type": "string",
+									"const": "max"
+								}
+							],
+							"description": "Thinking level; `off` is not passed to workflows."
+						},
+						"maxTurns": {
+							"type": "integer",
+							"minimum": 1,
+							"description": "Turn cap per run."
+						},
+						"lock": {
+							"type": "boolean",
+							"description": "`true`: the configured fields override the caller's. `false`: they only fill what the caller left unset. Unset: the agent file decides."
+						}
+					},
+					"additionalProperties": false,
+					"description": "Tuning for one agent type. Unset fields leave pi-subagents' own behaviour."
+				}
+			},
+			"additionalProperties": false,
+			"description": "Per-agent-type model, thinking and turn limits, matched case-insensitively. Project overrides global, field by field."
+		},
+		"orchestration": {
+			"type": "object",
+			"properties": {
+				"level": {
+					"anyOf": [
+						{
+							"type": "string",
+							"const": "off"
+						},
+						{
+							"type": "string",
+							"const": "lean"
+						},
+						{
+							"type": "string",
+							"const": "delegate"
+						},
+						{
+							"type": "string",
+							"const": "orchestrator"
+						},
+						{
+							"type": "string",
+							"const": "strict"
+						}
+					],
+					"default": "off",
+					"description": "How strongly the main session is steered to delegate. `strict` also denies `deniedTools`."
+				},
+				"deniedTools": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"default": [
+						"read",
+						"edit",
+						"write",
+						"bash",
+						"grep",
+						"find",
+						"ls",
+						"codemode"
+					],
+					"description": "Tools denied to the main session at `strict`. A later layer replaces the list; the delegation tools are never denied."
+				}
+			},
+			"additionalProperties": false,
+			"description": "Orchestrator mode for the main session."
+		}
+	},
+	"additionalProperties": false
+}

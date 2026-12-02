@@ -239,3 +239,50 @@ export function nearestIds(
 	scored.sort((a, b) => b.dot - a.dot);
 	return scored.slice(0, limit).map((s) => s.id);
 }
+
+export interface HybridRankOptions<T extends { id: number | string }> {
+	query: string;
+	/** Keyword matches, best first. */
+	bm25: () => T[];
+	/** Vector matches for the query vector, best first. Skipped without an `embedder`. */
+	nearest?: (query: number[]) => T[];
+	embedder?: Embedder;
+	reranker?: Reranker;
+	/** The text the reranker sees for an item. */
+	text: (item: T) => string;
+	/** Fused candidates sent to the reranker. */
+	pool?: number;
+	tieBreak?: (a: T, b: T) => number;
+}
+
+/**
+ * BM25 and vector search fused by reciprocal rank, then reranked when a reranker is given. A stage
+ * that throws is skipped and named in `errors`, so a search always answers from what still works.
+ */
+export async function hybridRank<T extends { id: number | string }>(
+	o: HybridRankOptions<T>,
+): Promise<{ items: T[]; errors: string[] }> {
+	const errors: string[] = [];
+	const lists = [o.bm25()];
+	if (o.embedder && o.nearest) {
+		try {
+			const [q] = await o.embedder.embed([o.query]);
+			lists.push(o.nearest(q));
+		} catch (e) {
+			errors.push(`embedding: ${(e as Error).message}`);
+		}
+	}
+	let items = fuse(lists, o.tieBreak).slice(0, o.pool ?? 20);
+	if (o.reranker && items.length > 1) {
+		try {
+			const scores = await o.reranker.rerank(o.query, items.map(o.text));
+			items = items
+				.map((item, i) => ({ item, score: scores[i] }))
+				.sort((a, b) => b.score - a.score)
+				.map((x) => x.item);
+		} catch (e) {
+			errors.push(`reranker: ${(e as Error).message}`);
+		}
+	}
+	return { items, errors };
+}

@@ -1,0 +1,55 @@
+{
+	"name": "@rackrot/pi-research",
+	"version": "0.0.0",
+	"description": "Record, search and review research (packages, frameworks, practices, topics) in a local SQLite store with staleness tracking",
+	"type": "module",
+	"keywords": [
+		"pi-package",
+		"pi-extension"
+	],
+	"license": "MIT",
+	"files": [
+		"bin",
+		"src",
+		"skills",
+		"README.md"
+	],
+	"scripts": {
+		"test": "node --test test/*.test.ts"
+	},
+	"pi": {
+		"extensions": [
+			"./src/index.ts"
+		],
+		"skills": [
+			"./skills"
+		]
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*",
+		"@rackrot/pi-core": "*",
+		"typebox": "*"
+	},
+	"devDependencies": {
+		"@rackrot/pi-core": "workspace:*"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/rackrot/pi-tools.git",
+		"directory": "packages/research"
+	},
+	"engines": {
+		"node": ">=24"
+	},
+	"dependencies": {
+		"@ecosyste-ms/ecosystems-ts": "0.3.0",
+		"@huggingface/transformers": "^4.3.2",
+		"jiti": "^2.7.0"
+	},
+	"bin": {
+		"pi-research": "./bin/pi-research.js"
+	}
+}

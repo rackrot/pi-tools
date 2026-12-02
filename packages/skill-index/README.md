@@ -66,6 +66,8 @@ until embedding finishes (in the background) search uses BM25 alone.
 
 ## Providers
 
+`embedding`, `reranker` and `decision` default to the shared `retrieval` block in the global config (see pi-core), and the `skillIndex` block below overrides any field of it. These three blocks are read from the **global layer only** (a project `.pi/rackrot.json` is ignored for them), since they name endpoints that receive skill text and the environment variable whose key is sent there; earlier versions honoured a project-level override. Set them in `retrieval` to use one external model for every package.
+
 ```json
 {
 	"skillIndex": {

@@ -40,6 +40,9 @@
 		},
 		"packages/wiki": {
 			"component": "pi-wiki"
+		},
+		"packages/research": {
+			"component": "pi-research"
 		}
 	},
 	"changelog-sections": [

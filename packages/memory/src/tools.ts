@@ -112,7 +112,7 @@ export async function createMemory(
 		hashes: new Map(),
 		capture: { turns: 0 },
 		embedder: createEmbedder(cfg.embedding, loadTransformers),
-		reranker: cfg.reranker && createReranker(cfg.reranker, loadTransformers),
+		reranker: createReranker(cfg.reranker, loadTransformers),
 		decider: createDecider(cfg.decision, {
 			typesafe: () => import("@typesafe-ai/sdk") as never,
 			laya: () => import(layaSpec),

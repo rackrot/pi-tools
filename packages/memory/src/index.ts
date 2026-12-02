@@ -148,7 +148,7 @@ export default function (pi: ExtensionAPI) {
 				description:
 					"auto writes notes; stage puts them in the project Inbox/ for review (default auto)",
 				kind: "enum",
-				values: ['"auto"', '"stage"'],
+				values: ["auto", "stage"],
 			},
 			{
 				path: ["memory", "capture", "timeoutSeconds"],
@@ -176,7 +176,7 @@ export default function (pi: ExtensionAPI) {
 				description:
 					"auto applies verdicts above autoThreshold; review applies nothing and lists them in Inbox/ (default auto)",
 				kind: "enum",
-				values: ['"auto"', '"review"'],
+				values: ["auto", "review"],
 			},
 			{
 				path: ["memory", "consolidate", "schedule"],
@@ -184,7 +184,7 @@ export default function (pi: ExtensionAPI) {
 				description:
 					"manual, daily, weekly or monthly: a session start or end (or `pi-memory timer install`) starts a whole-vault run when due (default manual)",
 				kind: "enum",
-				values: ['"manual"', '"daily"', '"weekly"', '"monthly"'],
+				values: ["manual", "daily", "weekly", "monthly"],
 			},
 			{
 				path: ["memory", "consolidate", "scheduleTime"],
@@ -197,7 +197,7 @@ export default function (pi: ExtensionAPI) {
 				label: "Schedule weekday",
 				description: "Weekly run day (default mon)",
 				kind: "enum",
-				values: ['"mon"', '"tue"', '"wed"', '"thu"', '"fri"', '"sat"', '"sun"'],
+				values: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
 			},
 			{
 				path: ["memory", "consolidate", "scheduleDayOfMonth"],
@@ -286,9 +286,9 @@ export default function (pi: ExtensionAPI) {
 				path: ["memory", "embedding", "provider"],
 				label: "Embedding provider",
 				description:
-					"onnx runs locally, http calls an OpenAI/Cohere-style endpoint, none turns it off. Falls back to skillIndex.embedding",
+					"onnx runs locally, http calls an OpenAI/Cohere-style endpoint, none turns it off. Overrides the shared retrieval.embedding. Global config only",
 				kind: "enum",
-				values: ['"onnx"', '"http"', '"none"'],
+				values: ["onnx", "http", "none"],
 			},
 			{
 				path: ["memory", "embedding", "model"],
@@ -312,9 +312,9 @@ export default function (pi: ExtensionAPI) {
 				path: ["memory", "reranker", "provider"],
 				label: "Reranker provider",
 				description:
-					"onnx runs locally, http calls an OpenAI/Cohere-style endpoint, none turns it off. Falls back to skillIndex.reranker",
+					"onnx runs locally, http calls an OpenAI/Cohere-style endpoint, none turns it off. Overrides the shared retrieval.reranker (memory does not rerank unless one is configured). Global config only",
 				kind: "enum",
-				values: ['"onnx"', '"http"', '"none"'],
+				values: ["onnx", "http", "none"],
 			},
 			{
 				path: ["memory", "reranker", "model"],
@@ -346,7 +346,7 @@ export default function (pi: ExtensionAPI) {
 				label: "Decision provider",
 				description: "typesafe: any /v1/systemone endpoint; laya: local ONNX",
 				kind: "enum",
-				values: ['"typesafe"', '"laya"'],
+				values: ["typesafe", "laya"],
 			},
 			{
 				path: ["memory", "decision", "baseUrl"],

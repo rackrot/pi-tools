@@ -41,7 +41,19 @@ When the `codebase-memory-mcp` CLI is installed, core starts its daemon and inde
 
 One command for every rackrot package's config. With no argument it lists the sections of the installed packages (Subagents, Skill index, Council, Model aliases, Forgejo MCP); `/rackrot-config <id>` opens one, `/rackrot-config show` prints a summary of each. Tab in a screen switches the save target between global (`~/.pi/agent/rackrot/config.json(c)`) and project (`.pi/rackrot.json(c)`); project values win. Packages add a section with `registerConfigSection` from `@rackrot/pi-core/config-ui`: pass `fields` for scalar settings (core draws the screen) or `open` for a custom editor.
 
-`/rackrot-init` writes `~/.pi/agent/rackrot/config.jsonc` with every installed package's defaults and examples, commented out. It is only registered while no global config exists.
+`/rackrot-init` writes `~/.pi/agent/rackrot/config.jsonc` with every installed package's defaults and examples, commented out, under a `$schema` line that points at the schema below. It is only registered while no global config exists.
+
+`/rackrot-config check` validates the global and project files against the schema and prints one `file: path: message` line per problem: unknown keys (typos), wrong types and values, and keys set in the project file that only the global file can set (those are ignored). It only reports; loading the config never depends on it.
+
+## Config schema
+
+`schema/rackrot-config.schema.json` is a JSON Schema (draft 7) of the whole rackrot config, every key at every depth, with descriptions and the parsers' defaults. Objects are closed, so an unknown key is an error. Settings that only the global layer reads carry `"x-global-only": true`. Point an editor at it for completion, hover docs and error squiggles (JSONC comments are fine):
+
+```jsonc
+{ "$schema": "./node_modules/@rackrot/pi-core/schema/rackrot-config.schema.json" }
+```
+
+Use the path of the installed copy, or the `file://` URL `/rackrot-init` writes. The schema is generated from each package's `src/config-schema.ts` by `node scripts/build-config-schema.ts` (`--check` fails when the committed file is stale). When you add or change a config key, change the package's fragment, rerun the script and commit the result; each package's test compares the schema's defaults with what its parser resolves, so a wrong default fails. The schema is advisory documentation and checking: the hand-written parsers still load the config. Rules JSON Schema cannot state, such as `memory.consolidate.reviewThreshold` being capped at `autoThreshold`, are in the descriptions.
 
 ## Shared utilities
 
@@ -66,6 +78,26 @@ import { readJson, writeJsonAtomic, readConfigLayers } from "@rackrot/pi-core";
 Put code here only when two or more packages need it.
 
 `@rackrot/pi-core/retrieval` (embedder, reranker, BM25 and fusion helpers) does not bring the ONNX runtime with it. A package that uses the `onnx` provider depends on `@huggingface/transformers` itself and passes a loader: `createEmbedder(cfg, () => import("@huggingface/transformers"))`.
+
+### Shared retrieval models
+
+`embedding`, `reranker` and `decision` are one settings group, `retrieval`, in the **global** config (`/rackrot-config` > Retrieval models). Every package that searches (pi-skill-index, pi-memory, pi-research) starts from it; each can override any field in its own config block (`skillIndex`, `memory`, `research`). Resolution is core defaults, then `retrieval`, then the package's own block, field by field. The group is read from the global layer only: a block names an endpoint that receives text and the environment variable whose key is sent to it, so a checked-in project config cannot set it.
+
+```json
+{
+	"retrieval": {
+		"embedding": {
+			"provider": "http",
+			"baseUrl": "https://api.example.com/v1",
+			"model": "my-embed",
+			"apiKeyEnv": "EXAMPLE_API_KEY"
+		},
+		"reranker": { "provider": "none" }
+	}
+}
+```
+
+`resolveRetrieval(...layers)` and `sharedRetrieval(cwd)` from `@rackrot/pi-core/retrieval-config` do the resolution. pi-memory's own default is no reranker; a shared `retrieval.reranker` replaces that.
 
 `@rackrot/pi-core/decision` holds the System One client shared by pi-skill-index and pi-memory: `createDecider(cfg, { typesafe, laya })` returns `ask(state, questions)` with a yes-probability per question. The calling package depends on `@typesafe-ai/sdk` (and optionally `@receptron/laya`) and passes loaders, like the transformers loader above.
 
