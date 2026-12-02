@@ -1753,7 +1753,7 @@ export function consolidateDue(m: Memory, now = Date.now()): boolean {
 
 /** Starts `pi-memory consolidate --all --scheduled` detached, so quitting pi does not wait for it. */
 export function spawnConsolidate(cwd: string) {
-	const cli = fileURLToPath(new URL("./cli.ts", import.meta.url));
+	const cli = fileURLToPath(new URL("../bin/pi-memory.js", import.meta.url));
 	spawn(process.execPath, [cli, "consolidate", "--all", "--scheduled"], {
 		cwd,
 		detached: true,

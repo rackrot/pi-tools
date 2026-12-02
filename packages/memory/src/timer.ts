@@ -14,7 +14,7 @@ export function timerUnits(cfg: MemoryConfig & { root: string }) {
 	const { schedule } = cfg.consolidate;
 	if (schedule === "manual")
 		throw new Error("memory.consolidate.schedule is manual; set it to weekly or monthly first");
-	const cli = fileURLToPath(new URL("./cli.ts", import.meta.url));
+	const cli = fileURLToPath(new URL("../bin/pi-memory.js", import.meta.url));
 	return {
 		service: `[Unit]\nDescription=Consolidate the pi-memory vault\n\n[Service]\nType=oneshot\nWorkingDirectory=${cfg.root}\nEnvironment="PI_CODING_AGENT_DIR=${getAgentDir()}"\nExecStart="${process.execPath}" "${cli}" consolidate --all --scheduled\n`,
 		timer: `[Unit]\nDescription=Run pi-memory consolidation ${schedule}\n\n[Timer]\nOnCalendar=${schedule}\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n`,
