@@ -231,6 +231,51 @@ test("reads, shown search hits and cited notes are logged per host; injection an
 	assert.equal(readUses(m).length, 4);
 });
 
+test("user notes are injected by effective importance: used ones stay, unused ones decay, 5 has a floor", async () => {
+	const { m, root } = await setup();
+	const day = 86_400_000;
+	const ago = (d: number) => new Date(Date.now() - d * day);
+	const user = join(root, "Agent", "User");
+	mkdirSync(user, { recursive: true });
+	const put = (name: string, importance: number, daysOld: number) => {
+		const file = join(user, `${name}.md`);
+		writeFileSync(
+			file,
+			serializeNote(
+				{
+					type: "rule",
+					importance,
+					created: ago(daysOld).toISOString(),
+					updated: ago(daysOld).toISOString(),
+				},
+				`${name} body`,
+			),
+		);
+		utimesSync(file, ago(daysOld), ago(daysOld));
+	};
+	put("Fresh use", 4, 100);
+	put("Stale", 4, 40);
+	put("Old five", 5, 200);
+	const use = (name: string, d: number) =>
+		JSON.stringify({
+			ts: ago(d).toISOString(),
+			path: `Agent/User/${name}.md`,
+			project: "p",
+			session: "s",
+			kind: "read",
+		});
+	mkdirSync(join(root, "Agent", ".usage"), { recursive: true });
+	writeFileSync(
+		join(root, "Agent", ".usage", "x.jsonl"),
+		`${use("Fresh use", 1)}\n${use("Old five", 200)}\n`,
+	);
+
+	const out = buildInjection(m);
+	assert.ok(out.includes("## User: Fresh use"));
+	assert.ok(out.includes("## User: Old five"));
+	assert.ok(!out.includes("Stale body"));
+});
+
 test("stale-write guard and vault boundaries", async () => {
 	const { m, root } = await setup();
 	memoryWrite(m, note());

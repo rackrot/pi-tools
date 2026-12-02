@@ -57,6 +57,8 @@ export interface ConsolidateConfig {
 	supersededDays: number;
 	logDays: number;
 	logRetentionDays: number;
+	/** Days unused to importance points lost; the largest threshold reached applies. */
+	decay: Record<number, number>;
 	timeoutSeconds: number;
 	/** Second pass over the review inbox by a separate model. */
 	validate: ValidateConfig;
@@ -149,6 +151,14 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 	const val = <T>(f: (j: Json) => T | undefined) => vals.map(f).reduce((a, b) => b ?? a);
 	const posInt = (v: unknown) =>
 		Number.isInteger(v) && (v as number) > 0 ? (v as number) : undefined;
+	const decay = con((j) => {
+		const entries = Object.entries(obj(j.decay)).filter(
+			([d, pts]) => posInt(Number(d)) && posInt(pts),
+		);
+		return entries.length
+			? Object.fromEntries(entries.map(([d, pts]) => [d, pts as number]))
+			: undefined;
+	});
 	const autoThreshold = con((j) => unit(j.autoThreshold)) ?? 0.9;
 	return {
 		root: root && resolve(root.replace(/^~(?=$|[\\/])/, homedir())),
@@ -190,6 +200,7 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 			supersededDays: con((j) => posInt(j.supersededDays)) ?? 30,
 			logDays: con((j) => posInt(j.logDays)) ?? 90,
 			logRetentionDays: con((j) => posInt(j.logRetentionDays)) ?? 15,
+			decay: decay ?? { 7: 1, 30: 2, 90: 3, 180: 4 },
 			timeoutSeconds: con((j) => posInt(j.timeoutSeconds)) ?? 120,
 			validate: {
 				enabled: val((j) => (typeof j.enabled === "boolean" ? j.enabled : undefined)) ?? false,

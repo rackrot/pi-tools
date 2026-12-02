@@ -1,9 +1,10 @@
 import { readFileSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
+import { effectiveImportance, lastUsed } from "./lifecycle.ts";
 import { type ParsedNote, parseNote, supersededBy } from "./note.ts";
 import { splitIndex } from "./overview.ts";
 import type { Memory } from "./tools.ts";
-import { agentRel, isSharedTier, projectRel, walkMarkdown } from "./vault.ts";
+import { agentRel, isSharedTier, projectRel, tierDir, walkMarkdown } from "./vault.ts";
 
 const HINT =
 	"Long-term memory is available (memory_search, memory_read, memory_write, memory_archive, memory_sync). Search before writing, read before updating, never store secrets.";
@@ -79,14 +80,37 @@ export function buildInjection(m: Memory): string {
 			left,
 		);
 
-	const pinned = notes.filter(
-		(x) => x.fm.pin === true && !supersededBy(x.fm) && x.path !== overview?.path,
-	);
+	// User notes that are still important come first, pinned or not; then the other pinned notes.
+	const userDir = `${tierDir(cfg, "user", m.project.slug)}/`;
+	const used = lastUsed(m);
+	const now = Date.now();
+	const current = (x: (typeof notes)[number]) => !supersededBy(x.fm) && x.path !== overview?.path;
+	const user = notes
+		.filter(
+			(x) => x.path.startsWith(userDir) && !x.path.startsWith(`${userDir}Inbox/`) && current(x),
+		)
+		.map((x) => ({
+			x,
+			score: effectiveImportance(
+				x.fm,
+				used.get(x.path),
+				statSync(join(cfg.root, x.path)).mtimeMs,
+				now,
+				cfg.consolidate,
+			),
+		}))
+		.filter((e) => e.score >= 4)
+		.sort((a, b) => b.score - a.score || title(a.x.path).localeCompare(title(b.x.path)))
+		.map((e) => e.x);
+	const pinned = notes.filter((x) => x.fm.pin === true && current(x) && !user.includes(x));
 	m.injected = [
 		...(overview ? [overview.path] : []),
 		...handoffs.map((n) => n.path),
+		...user.map((n) => n.path),
 		...pinned.map((n) => n.path),
 	];
+	for (const n of user)
+		add(`## User: ${title(n.path)} (${n.path})\n${n.body.trim()}`, PINNED_CHARS);
 	for (const n of pinned)
 		add(`## Pinned: ${title(n.path)} (${n.path})\n${n.body.trim()}`, PINNED_CHARS);
 	return parts.join("\n\n");
