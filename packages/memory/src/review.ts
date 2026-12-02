@@ -130,7 +130,20 @@ async function approve(m: Memory, item: Item, entry: Entry, call?: Summarize) {
 				throw new Error("the change failed; see the change log");
 		}
 	}
-	setStatus(run, entry.rel, entry.line, item, "done", "approved", "review");
+	// Applying may have refreshed this line's hashes (see consolidate.ts refreshPending): mark the current one.
+	const now = pendingItems(m, dirname(dirname(entry.rel))).find(
+		(p) =>
+			p.rel === entry.rel && p.item.kind === item.kind && p.item.notes.join() === item.notes.join(),
+	);
+	setStatus(
+		run,
+		entry.rel,
+		now?.line ?? entry.line,
+		now?.item ?? item,
+		"done",
+		"approved",
+		"review",
+	);
 }
 
 /** Marks an item rejected so it is not asked again; a staged topic note is removed. */

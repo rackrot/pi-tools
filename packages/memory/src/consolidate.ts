@@ -193,6 +193,8 @@ export interface Item {
 	notes: string[];
 	/** Content hashes of `notes` when the verdict was queued. */
 	before: string[];
+	/** A `topic-merge` that folds into an existing topic note: its path and hash when proposed. */
+	into?: { rel: string; hash: string };
 	/** Lifecycle items: the importance to set (`promote`) or the destination path (`tier-move`). */
 	to?: string | number | string[];
 	/** Only `pending` is asked; an `unsure` answer keeps it `pending`, so it is asked again next run. */
@@ -599,6 +601,30 @@ const usedSessions = (uses: Use[]) =>
 		(g) => g.reduce((sum, u) => sum + KIND_WEIGHT[u.kind], 0) >= 1,
 	).length;
 
+/**
+ * After a note is rewritten by its own tags or importance change, pending items naming it get its new hash,
+ * so approving one of them does not leave the others stale.
+ */
+function refreshPending(m: Memory, rel: string, oldHash: string, newHash: string) {
+	const dir = scopeDirs(m).find((d) => rel.startsWith(`${d}/`));
+	if (!dir) return;
+	for (const { rel: file, line, item } of pendingItems(m, dir)) {
+		const i = item.notes.indexOf(rel);
+		if (i < 0 || item.before[i] !== oldHash) continue;
+		const before = item.before.map((h, j) => (j === i ? newHash : h));
+		const next = `${line.slice(0, line.search(MARK))} <!-- consolidate: ${JSON.stringify({ ...item, before })} -->`;
+		const abs = join(m.cfg.root, file);
+		const old = readFileSync(abs, "utf8");
+		writeAtomic(
+			abs,
+			old.replace(line, () => next),
+			hashText(old),
+		);
+		m.index.indexFile(file);
+		m.sync.mark(file, "consolidate");
+	}
+}
+
 /** Stores a new importance and when it was promoted, so only later uses can promote again. */
 function setImportance(
 	m: Memory,
@@ -614,6 +640,7 @@ function setImportance(
 	writeAtomic(n.abs, next, n.hash);
 	m.index.indexFile(n.rel);
 	m.sync.mark(n.rel, label);
+	refreshPending(m, n.rel, n.hash, hashText(next));
 }
 
 /** Where a note of this type goes in a project: `Decisions/` and so on. */
@@ -799,13 +826,15 @@ function setTags(
 	label: string,
 ) {
 	const { atime, mtime } = statSync(n.abs);
-	writeAtomic(n.abs, setField(readFileSync(n.abs, "utf8"), "tags", JSON.stringify(tags)), n.hash);
+	const next = setField(readFileSync(n.abs, "utf8"), "tags", JSON.stringify(tags));
+	writeAtomic(n.abs, next, n.hash);
 	// Tags are metadata: keep the times that feed decay and the 24h rule. The index skips a file whose mtime
 	// is unchanged, so the row is dropped to be read again.
 	utimesSync(n.abs, atime, mtime);
 	m.index.remove(n.rel);
 	m.index.indexFile(n.rel);
 	m.sync.mark(n.rel, label);
+	refreshPending(m, n.rel, n.hash, hashText(next));
 }
 
 /** Applies an approved `tags` item if the note is unchanged. */
@@ -1032,6 +1061,7 @@ async function topicMerge(run: Run, tag: string, cands: N[], into?: N) {
 				p: 1,
 				notes: rels,
 				before: cands.map((n) => n.hash),
+				...(into && { into: { rel: into.rel, hash: into.hash } }),
 				to: posix.join(dir, "Inbox", `${p.title}.md`),
 				status: "pending",
 			},
@@ -1049,7 +1079,12 @@ async function topicMerge(run: Run, tag: string, cands: N[], into?: N) {
  */
 export function applyTopicMerge(
 	m: Memory,
-	item: { notes: string[]; before: string[]; to?: string | number | string[] },
+	item: {
+		notes: string[];
+		before: string[];
+		to?: string | number | string[];
+		into?: { rel: string; hash: string };
+	},
 ): string {
 	const stagedRel = String(item.to);
 	const stagedAbs = resolveInVault(m.cfg, stagedRel, true).abs;
@@ -1066,6 +1101,12 @@ export function applyTopicMerge(
 		const fm = parseNote(readFileSync(join(m.cfg.root, p), "utf8")).fm;
 		return fm.topic === tag && !supersededBy(fm);
 	});
+	// The topic note to fold into is the one seen when proposed, unchanged; a new or edited one means start over.
+	if (
+		intoRel !== item.into?.rel ||
+		(item.into && readNote(m, item.into.rel).hash !== item.into.hash)
+	)
+		throw new Error(`${item.into?.rel ?? intoRel} changed since it was proposed`);
 	const tier: Tier =
 		dir === tierDir(m.cfg, "user", "")
 			? "user"
@@ -1484,12 +1525,14 @@ async function consolidateScope(run: Run, base: string, since?: number) {
 		rmSync(join(cdir, f));
 		m.sync.mark(posix.join(consolidateDir(dir), f), run.slug);
 	}
-	await step(run, "deterministic cleanup", () => deterministic(run, dir));
-	if (run.call) {
+	// Tags first: they rewrite notes, and every review item queued after is then made against the tagged note.
+	if (run.call)
 		await step(run, "tags", async () => {
 			await backfillTags(run, dir);
 			if (run.renames?.size) await renameTags(run, dir);
 		});
+	await step(run, "deterministic cleanup", () => deterministic(run, dir));
+	if (run.call) {
 		// Topic merges first: they consume small same-tag notes that pairwise judging would otherwise take two of.
 		await step(run, "topic merges", () => topicMerges(run, dir));
 	}
@@ -1722,14 +1765,16 @@ export function spawnConsolidate(cwd: string) {
 
 /** True when a pending item no longer applies: a note it names is gone or changed (for a batch: all of them). */
 export function isStale(m: Memory, item: Item): boolean {
-	const gone = (rel: string, i: number) => {
+	const changed = (rel: string, hash: string) => {
 		try {
-			return readNote(m, rel).hash !== item.before[i];
+			return readNote(m, rel).hash !== hash;
 		} catch {
 			return true;
 		}
 	};
-	return item.kind === "delete-batch" ? item.notes.every(gone) : item.notes.some(gone);
+	const gone = (rel: string, i: number) => changed(rel, item.before[i]);
+	if (item.kind === "delete-batch") return item.notes.every(gone);
+	return item.notes.some(gone) || (!!item.into && changed(item.into.rel, item.into.hash));
 }
 
 /** Removes a staged topic note from `Inbox/`. */

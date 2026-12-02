@@ -18,6 +18,8 @@ import { writeAtomic } from "../src/atomic.ts";
 import { captureNotes } from "../src/capture.ts";
 import { loadConfig } from "../src/config.ts";
 import {
+	applyPromote,
+	applyTags,
 	applyTierMove,
 	applyTopicMerge,
 	approveDeleteBatch,
@@ -1346,4 +1348,48 @@ test("a run that changes no note makes no commit, and a dry run writes nothing",
 	assert.match(out, /would archive .*Fast\.md/);
 	assert.equal(sh(root, "status", "--porcelain"), "");
 	assert.ok(existsSync(join(project(m), "Fast.md")));
+});
+
+test("tagging a note before items are queued leaves its promote item pending and approvable", async () => {
+	const { m, root } = await setup();
+	const user = join(root, "Agent", "User");
+	mkdirSync(user, { recursive: true });
+	const file = join(user, "Likes tabs.md");
+	const old = new Date(Date.now() - 60 * 86_400_000);
+	writeFileSync(
+		file,
+		serializeNote({ type: "fact", source: "agent", importance: 2 }, "User prefers tabs."),
+	);
+	utimesSync(file, old, old);
+	mkdirSync(join(root, "Agent", ".usage"), { recursive: true });
+	writeFileSync(
+		join(root, "Agent", ".usage", "x.jsonl"),
+		["s1", "s2", "s3"]
+			.map((session) =>
+				JSON.stringify({
+					ts: new Date().toISOString(),
+					path: "Agent/User/Likes tabs.md",
+					project: "p",
+					session,
+					kind: "read",
+				}),
+			)
+			.join("\n"),
+	);
+	await runConsolidate(m, [], { all: true, call: async () => '{"tags":{"0":["style"]}}' });
+
+	const inbox = join(user, "Inbox");
+	const review = readFileSync(join(inbox, readdirSync(inbox)[0]), "utf8");
+	const lines = (kind: string) => review.split("\n").filter((l) => l.includes(`**${kind}**`));
+	assert.equal(lines("tags").length, 1);
+	assert.equal(lines("promote").length, 1);
+	const mark = (l: string) => JSON.parse(/<!-- consolidate: (\{.*\}) -->/.exec(l)?.[1] ?? "");
+	assert.equal(pendingReview(m), 2);
+
+	// Approving the tags item rewrites the note; the promote item must still apply.
+	applyTags(m, mark(lines("tags")[0]));
+	const after = readFileSync(inbox + "/" + readdirSync(inbox)[0], "utf8");
+	applyPromote(m, mark(after.split("\n").find((l) => l.includes("**promote**")) ?? ""));
+	assert.match(readFileSync(file, "utf8"), /importance: 3/);
+	assert.match(readFileSync(file, "utf8"), /tags:/);
 });
