@@ -69,6 +69,12 @@ Put code here only when two or more packages need it.
 
 `@rackrot/pi-core/decision` holds the System One client shared by pi-skill-index and pi-memory: `createDecider(cfg, { typesafe, laya })` returns `ask(state, questions)` with a yes-probability per question. The calling package depends on `@typesafe-ai/sdk` (and optionally `@receptron/laya`) and passes loaders, like the transformers loader above.
 
+`@rackrot/pi-core/okf`, `/schema` and `/structured` hold the schema layer. `typebox` is a peer dependency of this package, so a package that imports them must have it installed.
+
+- `okf`: typebox schemas for OKF v0.3 frontmatter (`docs/okf/SPEC-0.3.md` in the repo). `normalizeOkf` reads leniently, as spec 11.2 requires: unknown keys are kept, null and empty values count as absent, a scalar `tags` is one tag, and an entry without its required key is dropped with a warning. `okfErrors` is the strict check for what we write.
+- `schema`: `schemaErrors(schema, value)` and `readJsonFile(path, schema)`, which returns `undefined` for a missing file and throws for a corrupt one; the caller decides whether that is fatal.
+- `structured`: `structuredCall` asks a model for JSON matching a schema. It sends the schema as a `submit` tool (strict JSON-schema sampling preferred) and in the system prompt, reads the tool call or else JSON in the text, and on a mismatch sends the model its own answer, the errors and the schema again (2 retries by default). `textCaller` wraps it as a `(system, prompt, schema?) => text` function.
+
 > Published with `pnpm publish` so the `workspace:` dependency ranges resolve to real versions; earlier releases were not installable from npm.
 
 ## Usage log

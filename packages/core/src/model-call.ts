@@ -1,3 +1,4 @@
+import type { Tool } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { loadConfig } from "./model-alias/config.ts";
 import { ALIAS_PROVIDER, aliasCandidates } from "./model-alias/resolve.ts";
@@ -42,16 +43,25 @@ export interface ModelCallOptions {
 	maxTokens?: number;
 	timeoutSeconds: number;
 	signal?: AbortSignal;
+	/** Offers the model one tool; the arguments of its call come back as `args` (see `structuredCall`). */
+	tool?: Tool;
 }
 
-/** One tool-less completion. Throws with a readable message on any failure. */
+export interface ModelReply {
+	ref: ModelRef;
+	text: string;
+	/** Arguments of the model's call to `o.tool`, when it made one. */
+	args?: unknown;
+}
+
+/** One completion, tool-less unless `o.tool` is set. Throws with a readable message on any failure. */
 export async function callModel(
 	ctx: Pick<ExtensionContext, "modelRegistry">,
 	ref: ModelRef,
 	o: ModelCallOptions,
-): Promise<{ ref: ModelRef; text: string }> {
+): Promise<ModelReply> {
 	const { provider, id } = splitModel(ref.model);
-	if (provider !== ALIAS_PROVIDER) return { ref, text: await complete(ctx, ref, o) };
+	if (provider !== ALIAS_PROVIDER) return { ref, ...(await complete(ctx, ref, o)) };
 
 	// An alias is not in a bare registry; resolve it to its concrete entries, failing over on usage limits.
 	const config = loadConfig();
@@ -61,7 +71,7 @@ export async function callModel(
 	let error: unknown;
 	for (const entry of entries) {
 		try {
-			return { ref, text: await complete(ctx, { ...ref, model: entry }, o) };
+			return { ref, ...(await complete(ctx, { ...ref, model: entry }, o)) };
 		} catch (e) {
 			error = e;
 			if (!isUsageLimitError(e instanceof Error ? e.message : String(e))) break;
@@ -75,7 +85,7 @@ async function complete(
 	ctx: Pick<ExtensionContext, "modelRegistry">,
 	ref: ModelRef,
 	o: ModelCallOptions,
-): Promise<string> {
+): Promise<{ text: string; args?: unknown }> {
 	const { provider, id } = splitModel(ref.model);
 	const model = ctx.modelRegistry.find(provider, id);
 	if (!model) throw new Error(`model ${ref.model} not found`);
@@ -90,6 +100,7 @@ async function complete(
 			{
 				systemPrompt: o.system,
 				messages: [{ role: "user", content: o.prompt, timestamp: Date.now() }],
+				tools: o.tool && [o.tool],
 			},
 			{ signal, maxTokens: o.maxTokens, reasoning: ref.thinking },
 		)
@@ -101,6 +112,8 @@ async function complete(
 		.flatMap((c) => (c.type === "text" ? c.text : []))
 		.join("")
 		.trim();
-	if (!text) throw new Error("empty response");
-	return text;
+	const call = msg.content.find((c) => c.type === "toolCall" && c.name === o.tool?.name);
+	const args = call?.type === "toolCall" ? call.arguments : undefined;
+	if (!text && args === undefined) throw new Error("empty response");
+	return { text, args };
 }

@@ -1,15 +1,16 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import { Type } from "typebox";
+import { readJsonFile } from "../schema.ts";
 import type { Exhausted } from "./select.ts";
 
 const file = () => join(getAgentDir(), "model-aliases-state.json");
 
 /** Exhaustion deadlines shared across sessions. Re-read on every use so concurrent sessions agree. */
 export function loadState(now = Date.now()): Exhausted {
-	if (!existsSync(file())) return {};
 	try {
-		const raw = JSON.parse(readFileSync(file(), "utf8")) as Exhausted;
+		const raw = readJsonFile(file(), Type.Record(Type.String(), Type.Number())) ?? {};
 		return Object.fromEntries(Object.entries(raw).filter(([, until]) => until > now));
 	} catch {
 		return {};

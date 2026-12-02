@@ -22,6 +22,9 @@
 		"./config": "./src/config.ts",
 		"./config-ui": "./src/config-ui.ts",
 		"./model-call": "./src/model-call.ts",
+		"./okf": "./src/okf.ts",
+		"./schema": "./src/schema.ts",
+		"./structured": "./src/structured.ts",
 		"./model-alias": "./src/model-alias/resolve.ts",
 		"./model-alias/config": "./src/model-alias/config.ts",
 		"./model-alias/select": "./src/model-alias/select.ts",
@@ -48,7 +51,8 @@
 		"@earendil-works/pi-agent-core": "*",
 		"@earendil-works/pi-ai": "*",
 		"@earendil-works/pi-coding-agent": "*",
-		"@earendil-works/pi-tui": "*"
+		"@earendil-works/pi-tui": "*",
+		"typebox": "*"
 	},
 	"publishConfig": {
 		"access": "public"
