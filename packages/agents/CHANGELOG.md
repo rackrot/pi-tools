@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.7.0...pi-agents-v0.8.0) (2026-12-02)
+
+
+### Features
+
+* **core:** JSON Schema of the whole rackrot config, with /rackrot-config check ([04bd519](https://github.com/rackrot/pi-tools/commit/04bd5199ba08106ad1c6cd5340d698e355f0ebfa))
+
 ## [0.7.0](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.6.0...pi-agents-v0.7.0) (2026-12-01)
 
 
