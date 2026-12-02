@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/rackrot/pi-tools/compare/pi-wiki-v1.0.0...pi-wiki-v1.0.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **wiki:** stop queueing sessions with no file and keep other hosts' items queued ([8bf7066](https://github.com/rackrot/pi-tools/commit/8bf7066a80be5117564acc044136771bbd577aaa))
+
 ## 1.0.0 (2026-12-02)
 
 
