@@ -4,9 +4,9 @@ Approved plan. Package: `packages/memory`. Ships as **2.0.0** (C2 is a breaking 
 
 ## Status
 
-- Done: —
-- In progress: C1
-- Left: C1–C11
+- Done: C1 (25c4db0), C2 (2a2a119), C3 (4511063)
+- In progress: C4
+- Left: C4–C11
 
 ## Outcome
 

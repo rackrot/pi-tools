@@ -34,6 +34,7 @@ import {
 	noteTarget,
 	type WriteParams,
 } from "../src/tools.ts";
+import { readUses } from "../src/usage.ts";
 import { type ConfiguredConfig, nextSteps, setupVault } from "../src/vault.ts";
 
 const sh = (cwd: string, ...args: string[]) =>
@@ -88,8 +89,13 @@ test("write indexes the note and commits only the paths it wrote", async () => {
 	);
 
 	await m.sync.commit();
+	// The search was logged as a use: that file is committed on its own, after the note.
 	assert.equal(
-		sh(root, "show", "--name-only", "--format=%s", "HEAD").trim(),
+		sh(root, "show", "--format=%s", "--name-only", "HEAD").split("\n")[2],
+		"Agent/.usage/" + readdirSync(join(root, "Agent", ".usage"))[0],
+	);
+	assert.equal(
+		sh(root, "show", "--name-only", "--format=%s", "HEAD~1").trim(),
 		"memory(global): add Deploy uses blue green\n\nAgent/Global/Deploy uses blue green.md",
 	);
 	const status = sh(root, "status", "--porcelain");
@@ -190,6 +196,39 @@ test("capture of a user-tier note is staged in User/Inbox even in auto mode", as
 	const text = readFileSync(join(root, "Agent", "User", "Inbox", "Likes tabs.md"), "utf8");
 	assert.match(text, /importance: 5/);
 	assert.match(text, /- style/);
+});
+
+test("reads, shown search hits and cited notes are logged per host; injection and human notes are not", async () => {
+	const { m, root } = await setup();
+	memoryWrite(m, note({ pin: true }));
+	memoryWrite(m, note({ title: "Other fact", type: "fact", body: "Unrelated zebra facts." }));
+	const rel = "Agent/Global/Deploy uses blue green.md";
+	buildInjection(m);
+	memoryRead(m, rel);
+	memoryRead(m, "human.md");
+	await memorySearch(m, { query: "zebra", scope: "all" });
+	const entries = [{ id: "1", type: "message", message: { role: "user", content: "deploy it" } }];
+	const reply = JSON.stringify({ notes: [], used: [rel, "Agent/Invented.md"] });
+	await captureNotes(m, async () => reply, entries);
+
+	const file = readdirSync(join(root, "Agent", ".usage"))[0];
+	const lines = readFileSync(join(root, "Agent", ".usage", file), "utf8")
+		.trim()
+		.split("\n")
+		.map((l) => JSON.parse(l));
+	assert.deepEqual(
+		lines.map((l) => [l.kind, l.path]),
+		[
+			["read", rel],
+			["search", "Agent/Global/Other fact.md"],
+			["cited", rel],
+		],
+	);
+	writeFileSync(
+		join(root, "Agent", ".usage", "other.jsonl"),
+		`${JSON.stringify({ ...lines[0], kind: "search" })}\nnot json\n`,
+	);
+	assert.equal(readUses(m).length, 4);
 });
 
 test("stale-write guard and vault boundaries", async () => {

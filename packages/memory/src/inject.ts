@@ -79,9 +79,15 @@ export function buildInjection(m: Memory): string {
 			left,
 		);
 
-	for (const n of notes.filter(
+	const pinned = notes.filter(
 		(x) => x.fm.pin === true && !supersededBy(x.fm) && x.path !== overview?.path,
-	))
+	);
+	m.injected = [
+		...(overview ? [overview.path] : []),
+		...handoffs.map((n) => n.path),
+		...pinned.map((n) => n.path),
+	];
+	for (const n of pinned)
 		add(`## Pinned: ${title(n.path)} (${n.path})\n${n.body.trim()}`, PINNED_CHARS);
 	return parts.join("\n\n");
 }

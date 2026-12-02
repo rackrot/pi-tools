@@ -30,6 +30,7 @@ import {
 	TYPES,
 } from "./note.ts";
 import { emptyIndex, refreshIndex } from "./overview.ts";
+import { recordUse } from "./usage.ts";
 import {
 	agentRel,
 	archiveRel,
@@ -61,6 +62,8 @@ export interface Memory {
 	decider?: Decider;
 	/** The injected section, built once and kept until `resetInjection`: see inject.ts. */
 	injection?: string;
+	/** Vault-relative paths of notes in the injected section; a candidate list for capture's `used`. */
+	injected?: string[];
 	/** The pi session id; recorded on notes this session writes so they link to its digest. */
 	sessionId?: string;
 	embedError?: string;
@@ -179,6 +182,11 @@ export async function memorySearch(
 		else if (!shown.length && notes.length)
 			return `No relevant notes: the decision model judged all ${notes.length} candidates unrelated to "${p.query}". Memory likely does not cover this; check the code or ask.`;
 	}
+	recordUse(
+		m,
+		"search",
+		shown.map((n) => n.path),
+	);
 	const body = shown.length
 		? shown
 				.map((n) => `- ${n.title} (${n.path})${SUPERSEDED_NOTE(n)}\n  ${snippet(n.body, p.query)}`)
@@ -200,6 +208,7 @@ export function memoryRead(m: Memory, path: string): string {
 	if (!existsSync(abs)) throw new Error(`No note at ${rel}`);
 	const text = readFileSync(abs, "utf8");
 	m.hashes.set(rel, hashText(text));
+	recordUse(m, "read", [rel]);
 	return text.length > MAX_READ
 		? `${text.slice(0, MAX_READ)}\n\n[truncated at ${MAX_READ} characters]`
 		: text;

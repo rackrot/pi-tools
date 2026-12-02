@@ -6,6 +6,7 @@ import { IMPORTANCE_GUIDE, normalizeTags, parseNote, TYPES } from "./note.ts";
 import { summary } from "./overview.ts";
 import type { Summarize } from "./summary.ts";
 import { type Memory, memoryWrite, noteTarget, type WriteParams } from "./tools.ts";
+import { recordUse, tracked } from "./usage.ts";
 import { archiveRel, projectRel, type Tier, walkMarkdown } from "./vault.ts";
 
 const KINDS = ["decision", "lesson", "rule", "fact"] as const;
@@ -15,13 +16,14 @@ const TAGS_MAX = 50;
 export const CAPTURE_SYSTEM = (max: number) =>
 	[
 		"You extract durable memories from a coding-agent session transcript, for a project's long-term notes.",
-		`Reply with JSON only: {"notes":[{"title":"...","type":"decision|lesson|rule|fact","body":"...","tier":"project|user|global","importance":3,"tags":["topic"],"supersedes":"path"}]}. At most ${max} notes; {"notes":[]} when nothing qualifies, which is the usual case.`,
+		`Reply with JSON only: {"notes":[{"title":"...","type":"decision|lesson|rule|fact","body":"...","tier":"project|user|global","importance":3,"tags":["topic"],"supersedes":"path"}],"used":["path"]}. At most ${max} notes; {"notes":[]} when nothing qualifies, which is the usual case.`,
 		"Keep only: decisions with their reasons (and rejected alternatives), lessons and root causes of problems, and rules, conventions or preferences the user stated.",
 		"Never keep: status, progress, next steps, what was merely done, anything obvious from the code, anything already in the existing notes, secrets or credentials.",
 		"One fact per note. Title: short noun phrase. Body: at most 600 characters, with the reason. Use absolute dates only if the transcript gives them.",
 		'"tier": project (default) for facts about this repo; user for the user\'s own preferences about how work should be done; global for tools or environment facts that hold in every project.',
 		`"importance": ${IMPORTANCE_GUIDE}.`,
 		'"tags": up to 3 short kebab-case topic tags; reuse the existing tags listed below when they fit.',
+		'"used": paths from "Notes in context" that the session actually applied (followed or relied on); [] when none. Only paths from that list.',
 		'"supersedes": the path of an existing note this one replaces because a decision was reversed; omit otherwise.',
 	].join("\n");
 
@@ -35,20 +37,26 @@ interface Proposal {
 	supersedes?: string;
 }
 
-export const capturePrompt = (existing: string[], transcript: string, tags: string[] = []) =>
-	`Existing notes:\n${existing.join("\n") || "(none)"}\n\nExisting tags: ${tags.join(", ") || "(none)"}\n\nTranscript:\n\n${transcript}`;
+export const capturePrompt = (
+	existing: string[],
+	transcript: string,
+	tags: string[] = [],
+	context: string[] = [],
+) =>
+	`Existing notes:\n${existing.join("\n") || "(none)"}\n\nNotes in context:\n${context.join("\n") || "(none)"}\n\nExisting tags: ${tags.join(", ") || "(none)"}\n\nTranscript:\n\n${transcript}`;
+
+function parseJson(reply: string): unknown {
+	const start = reply.indexOf("{");
+	const end = reply.lastIndexOf("}");
+	if (start < 0 || end < start) return undefined;
+	try {
+		return JSON.parse(reply.slice(start, end + 1));
+	} catch {}
+}
 
 /** The notes in a reply, or none when it is not the requested JSON. Invalid entries are dropped. */
 export function parseProposals(reply: string, max: number): Proposal[] {
-	const start = reply.indexOf("{");
-	const end = reply.lastIndexOf("}");
-	if (start < 0 || end < start) return [];
-	let raw: unknown;
-	try {
-		raw = JSON.parse(reply.slice(start, end + 1));
-	} catch {
-		return [];
-	}
+	const raw = parseJson(reply);
 	const list = (raw as { notes?: unknown })?.notes;
 	if (!Array.isArray(list)) return [];
 	const out: Proposal[] = [];
@@ -73,6 +81,19 @@ export function parseProposals(reply: string, max: number): Proposal[] {
 		if (out.length >= max) break;
 	}
 	return out;
+}
+
+/** Paths in the reply's `used` that are in `allowed`: the model may only cite notes it was shown. */
+export function parseUsed(reply: string, allowed: string[]): string[] {
+	const used = (parseJson(reply) as { used?: unknown } | undefined)?.used;
+	return Array.isArray(used) ? [...new Set(used.filter((p) => allowed.includes(p)))] : [];
+}
+
+/** Notes this session was given or looked at: injected, read or written. */
+function contextNotes(m: Memory): { path: string; line: string }[] {
+	return [...new Set([...(m.injected ?? []), ...m.hashes.keys()])]
+		.filter((p) => tracked(m, p))
+		.map((path) => ({ path, line: `- ${posix.basename(path, ".md")} (${path})` }));
 }
 
 /** One line per existing project note, so the model neither repeats them nor supersedes a path that does not exist. */
@@ -113,11 +134,25 @@ export async function captureNotes(
 	const { text, userMessages } = transcriptOf(fresh);
 	if (!userMessages) return "no capture: nothing new";
 
+	const context = contextNotes(m);
 	const reply = await call(
 		CAPTURE_SYSTEM(cfg.maxNotes),
-		capturePrompt(existingNotes(m), text, vaultTags(m)),
+		capturePrompt(
+			existingNotes(m),
+			text,
+			vaultTags(m),
+			context.map((c) => c.line),
+		),
 	);
 	m.capture.cursor = last;
+	recordUse(
+		m,
+		"cited",
+		parseUsed(
+			reply,
+			context.map((c) => c.path),
+		),
+	);
 
 	const written: string[] = [];
 	for (const p of parseProposals(reply, cfg.maxNotes)) {
