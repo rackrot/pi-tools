@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { hostname } from "node:os";
 import { writeAtomic } from "@rackrot/pi-core/atomic";
 import { hashText } from "@rackrot/pi-core/frontmatter";
 import type { callModel } from "@rackrot/pi-core/model-call";
@@ -127,6 +128,10 @@ export async function drainQueue(
 			if (readState(w).processed[item.id]) {
 				done("already ingested");
 				if (!opts.dryRun) dequeue(w, item.id);
+				continue;
+			}
+			if (item.host && item.host !== hostname() && !(item.file && existsSync(item.file))) {
+				done(`written on ${item.host}; left queued for that host`);
 				continue;
 			}
 			if (!item.file || !existsSync(item.file)) {
