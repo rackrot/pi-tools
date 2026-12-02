@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.9.0...pi-core-v0.10.0) (2026-12-02)
+
+
+### Features
+
+* **agents:** advertise available workflows in the system prompt ([348f1b5](https://github.com/rackrot/pi-tools/commit/348f1b51c3de9a1ea6f336fa69d224e66efd9732))
+* **core:** add /init-deep to create or update AGENTS.md, ARCHITECTURE.md, STRUCTURE.md and nested AGENTS.md ([44c3c35](https://github.com/rackrot/pi-tools/commit/44c3c3511222c199946f34c147963426025f9319))
+
 ## [0.9.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.8.0...pi-core-v0.9.0) (2026-12-02)
 
 
