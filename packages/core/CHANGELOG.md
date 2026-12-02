@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.7.0...pi-core-v0.8.0) (2026-12-02)
+
+
+### Features
+
+* **core:** resolve alias/* models in callModel with usage failover ([2d7a23e](https://github.com/rackrot/pi-tools/commit/2d7a23e9cd987415fd6f89799906684a5785e76e))
+
 ## [0.7.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.6.0...pi-core-v0.7.0) (2026-12-01)
 
 
