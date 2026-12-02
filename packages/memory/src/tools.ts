@@ -236,6 +236,8 @@ export interface WriteParams {
 	importance?: number;
 	/** At most three; normalised to kebab-case. An update without them keeps the note's tags. */
 	tags?: string[];
+	/** Frontmatter `topic`: marks a note that combines small notes carrying this tag. */
+	topic?: string;
 	/** Write to the tier's Inbox/ instead of the type's folder, for review. */
 	inbox?: boolean;
 }
@@ -362,6 +364,7 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 	if (m.sessionId) fm.session = m.sessionId;
 	if (p.pin !== undefined) fm.pin = p.pin;
 	if (p.importance !== undefined) fm.importance = p.importance;
+	if (p.topic) fm.topic = p.topic;
 	if (p.tags !== undefined) {
 		const tags = normalizeTags(p.tags);
 		if (tags.length) fm.tags = tags;

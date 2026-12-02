@@ -6,6 +6,7 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	statSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -18,6 +19,7 @@ import { captureNotes } from "../src/capture.ts";
 import { loadConfig } from "../src/config.ts";
 import {
 	applyTierMove,
+	applyTopicMerge,
 	approveDeleteBatch,
 	consolidateDue,
 	isFullRun,
@@ -1155,4 +1157,56 @@ test("usage promotes importance, lists 4+ and tier moves, and an approved tier m
 	assert.equal(applyTierMove(m, item), "Agent/User/Shared.md");
 	assert.ok(!existsSync(join(project(m), "Shared.md")));
 	assert.match(readFileSync(join(root, "Agent", "User", "Shared.md"), "utf8"), /importance: 4/);
+});
+
+const topicCall = async () =>
+	JSON.stringify({ title: "Deploy topic", body: "## A\nx\n\n## B\ny\n\n## C\nz" });
+
+test("small notes sharing a tag become one topic note and the originals are superseded", async () => {
+	const { m } = await setup();
+	seed(m, "Note A", "Deploy step one.", 5, { tags: ["deploy"], importance: 1 });
+	seed(m, "Note B", "Deploy step two.", 5, { tags: ["deploy"], importance: 3 });
+	seed(m, "Note C", "Deploy step three.", 5, { tags: ["deploy", "ops"], importance: 2 });
+	await runConsolidate(m, [m.project.slug], { call: topicCall });
+
+	const topic = readFileSync(join(project(m), "Deploy topic.md"), "utf8");
+	assert.match(topic, /topic: deploy/);
+	assert.match(topic, /importance: 3/);
+	for (const n of ["Note A", "Note B", "Note C"])
+		assert.match(readFileSync(join(project(m), `${n}.md`), "utf8"), /status: superseded/);
+});
+
+test("a cluster with a rule is staged for review, and approving it writes the topic note", async () => {
+	const { m } = await setup();
+	seed(m, "Note A", "Deploy step one.", 5, { tags: ["deploy"] });
+	seed(m, "Note B", "Deploy step two.", 5, { tags: ["deploy"], type: "rule" });
+	seed(m, "Note C", "Deploy step three.", 5, { tags: ["deploy"] });
+	await runConsolidate(m, [m.project.slug], { call: topicCall });
+
+	assert.doesNotMatch(readFileSync(join(project(m), "Note A.md"), "utf8"), /superseded/);
+	assert.ok(!existsSync(join(project(m), "Deploy topic.md")));
+	const inbox = join(project(m), "Inbox");
+	const file = readdirSync(inbox).find((f) => f.startsWith("Consolidation ")) ?? "";
+	const review = readFileSync(join(inbox, file), "utf8");
+	const item = JSON.parse(/<!-- consolidate: (\{.*\}) -->/.exec(review)?.[1] ?? "");
+	assert.equal(item.kind, "topic-merge");
+	assert.ok(existsSync(join(inbox, "Deploy topic.md")));
+
+	applyTopicMerge(m, item);
+	assert.match(readFileSync(join(project(m), "Deploy topic.md"), "utf8"), /topic: deploy/);
+	assert.match(readFileSync(join(project(m), "Note B.md"), "utf8"), /status: superseded/);
+	assert.ok(!existsSync(join(inbox, "Deploy topic.md")));
+});
+
+test("backfilling tags keeps the note's mtime and updated date", async () => {
+	const { m } = await setup();
+	seed(m, "Plain", "Some deploy facts.", 5);
+	const file = join(project(m), "Plain.md");
+	const before = statSync(file).mtimeMs;
+	await runConsolidate(m, [m.project.slug], { call: async () => '{"tags":{"0":["deploy"]}}' });
+	const text = readFileSync(file, "utf8");
+	assert.match(text, /tags: \["deploy"\]/);
+	assert.equal(statSync(file).mtimeMs, before);
+	assert.equal(parseNote(text).fm.updated, new Date(before).toISOString());
+	assert.deepEqual(m.index.tagCounts(), [["deploy", 1]]);
 });

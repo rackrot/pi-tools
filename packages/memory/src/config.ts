@@ -67,6 +67,8 @@ export interface ConsolidateConfig {
 		tierUpWindowDays: number;
 		tierDownDays: number;
 	};
+	/** Combining small notes that share a tag into one topic note. */
+	topic: { minNotes: number; maxChars: number; smallChars: number };
 	lifecycle: {
 		/** Delete archived notes after `deleteAfterDays`; the first batch needs a human's approval. */
 		delete: boolean;
@@ -173,6 +175,8 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 	};
 	const uses = cons.map((j) => obj(j.usage));
 	const use = (k: string, d: number) => uses.map((j) => posInt(j[k])).reduce((a, b) => b ?? a) ?? d;
+	const tops = cons.map((j) => obj(j.topic));
+	const top = (k: string, d: number) => tops.map((j) => posInt(j[k])).reduce((a, b) => b ?? a) ?? d;
 	const decay = con((j) => dayMap(j.decay));
 	const lives = cons.map((j) => obj(j.lifecycle));
 	const life = <T>(f: (j: Json) => T | undefined) => lives.map(f).reduce((a, b) => b ?? a);
@@ -229,6 +233,11 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 				tierUpProjects: use("tierUpProjects", 2),
 				tierUpWindowDays: use("tierUpWindowDays", 30),
 				tierDownDays: use("tierDownDays", 30),
+			},
+			topic: {
+				minNotes: top("minNotes", 3),
+				maxChars: top("maxChars", 4000),
+				smallChars: top("smallChars", 400),
 			},
 			lifecycle: {
 				delete: life((j) => (typeof j.delete === "boolean" ? j.delete : undefined)) ?? true,
