@@ -12,6 +12,8 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { git, isRepoRoot } from "@rackrot/pi-core/git";
+import { readJsonFile } from "@rackrot/pi-core/schema";
+import { Journal } from "./schemas.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -130,7 +132,7 @@ export class GitSync {
 			const file = join(dir, f);
 			if (!JOURNAL.test(f) || file === this.#journal) continue;
 			try {
-				for (const [path, label] of JSON.parse(readFileSync(file, "utf8")) as [string, string][])
+				for (const [path, label] of readJsonFile(file, Journal) ?? [])
 					if (!this.dirty.has(path)) this.dirty.set(path, label);
 			} catch {}
 			rmSync(file, { force: true });

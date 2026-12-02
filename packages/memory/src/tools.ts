@@ -33,8 +33,10 @@ import {
 	type NoteType,
 	normalizeExtraTags,
 	normalizeTags,
+	noteErrors,
 	relPath,
 	safeName,
+	serializeChecked,
 	similarity,
 	TYPES,
 } from "./note.ts";
@@ -272,7 +274,7 @@ function ensureOverview(m: Memory) {
 		...(m.project.remote && { remote: m.project.remote }),
 	};
 	mkdirSync(join(m.cfg.root, dirname(rel)), { recursive: true });
-	const text = serializeNote(fm, `# ${m.project.slug}\n\n${emptyIndex()}`);
+	const text = serializeChecked(fm, `# ${m.project.slug}\n\n${emptyIndex()}`);
 	try {
 		writeAtomic(join(m.cfg.root, rel), text, null);
 	} catch {
@@ -337,6 +339,7 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 		source: p.source ?? "agent",
 	};
 	let expect: string | null = null;
+	let legacy: string[] = [];
 	if (existsSync(abs)) {
 		const disk = readFileSync(abs, "utf8");
 		expect = hashText(disk);
@@ -349,7 +352,9 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 			throw new Error(
 				`${rel} changed on disk since you read it (edited by a human?). memory_read it again, then update it.`,
 			);
-		fm = { ...parseNote(disk).fm, type: p.type, updated: now };
+		const old = parseNote(disk).fm;
+		legacy = noteErrors(old);
+		fm = { ...old, type: p.type, updated: now };
 	} else {
 		// Other sessions write to the same vault: see their notes before judging a duplicate.
 		m.index.sync();
@@ -418,6 +423,12 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 
 	if (p.scope === "project") ensureOverview(m);
 	mkdirSync(dirname(abs), { recursive: true });
+	// An existing note keeps the problems it already had (human edits, older layouts); only new ones block the write.
+	const errors = noteErrors(fm).filter((e) => !legacy.includes(e));
+	if (errors.length)
+		throw new Error(
+			`Not written: invalid note frontmatter: ${errors.join("; ")}. Fix those fields and call memory_write again.`,
+		);
 	const text = serializeNote(fm, body);
 	try {
 		writeAtomic(abs, text, expect);

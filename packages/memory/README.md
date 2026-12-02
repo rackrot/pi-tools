@@ -142,6 +142,12 @@ Each project's `Overview.md` ends with an auto-generated note index between `<!-
 
 Notes may carry `importance` (integer 1-5; missing means 3) and `tags` (up to 5, kebab-case; `c++` and `c#` become `cpp` and `csharp`), `extra_tags` (up to 10 free-form search keywords such as synonyms or product names; they sit in the frontmatter, so BM25 matches them, but they are not counted, merged or capped as tags) and `lifecycle` (`draft`, `active`, `deprecated` or `archived`; metadata only, a note without it is active). Scale: 1 = specifics of code that changes often, 2 = short-lived task context, 3 = project decision or fact, 4 = durable convention or constraint, 5 = user preference stated repeatedly. `memory_write` takes both; an update that omits them keeps the old values. The capture worker proposes a `tier` (project, user or global), importance and tags (reusing the vault's most used tags); user and global captures are always written to that tier's `Inbox/` for review, whatever `capture.mode` is. The search index (outside the vault) gains a `tags` column on first start of this version, filled in place from the files.
 
+## Validation
+
+Notes are written as OKF v0.3 concepts (`type` required). Reading is lenient: human notes and older layouts load whatever they contain. Writing is strict: `memory_write` and the code-built notes check the frontmatter against `MemoryNote` (the OKF schema plus `importance` 1-5, `tags`, `extra_tags`, `lifecycle`, `x-pi-status`, `pin`, and `type` from the note types). A write that fails is refused with the list of bad fields. An existing note keeps the problems it already had, so only new ones block an update.
+
+Model replies (capture, merge, topic, tags, validator) are requested against a schema (`src/schemas.ts`): the model gets it as a `submit` tool and in the prompt, and an answer that does not match is sent back with the errors, twice at most. An answer that still fails is read leniently as before: invalid capture entries are dropped. `Agent/.consolidate/state.json`, the lease, the git journal and usage lines are checked against schemas too; a corrupt `state.json` reads as empty but is never overwritten.
+
 ## The `/memory` command
 
 `/memory <sub>` runs every maintenance step by hand, with tab completion for subcommands and flags. `/memory-init` and `/memory-summarize` remain as aliases.

@@ -182,6 +182,31 @@ test("migration without a decision model puts every loose note in Global and fla
 	);
 });
 
+test("a write with invalid frontmatter is refused, but a note's old problems do not block its updates", async () => {
+	const { m, root } = await setup();
+	assert.throws(() => memoryWrite(m, note({ importance: 9 })), /importance/);
+	assert.equal(existsSync(join(root, "Agent", "Global", "Deploy uses blue green.md")), false);
+	memoryWrite(m, note());
+	const file = join(root, "Agent", "Global", "Deploy uses blue green.md");
+	writeFileSync(
+		file,
+		readFileSync(file, "utf8").replace("type: decision", "type: decision\nstatus: superseded"),
+	);
+	memoryRead(m, "Agent/Global/Deploy uses blue green.md");
+	memoryWrite(m, note({ body: "Updated although the old status is outside the OKF vocabulary." }));
+	assert.match(readFileSync(file, "utf8"), /Updated although/);
+});
+
+test("a corrupt vault state is not overwritten, so deleteConfirmed cannot be silently reset", async () => {
+	const { m, root } = await setup();
+	writeVaultState(m, { deleteConfirmed: true }, "test");
+	const file = join(root, "Agent", ".consolidate", "state.json");
+	writeFileSync(file, '{"deleteConfirmed": "yes"');
+	assert.deepEqual(readVaultState(m), {});
+	assert.throws(() => writeVaultState(m, { lastRun: "2026-01-01" }, "test"), /state\.json/);
+	assert.match(readFileSync(file, "utf8"), /deleteConfirmed/);
+});
+
 test("importance and tags are stored normalised, kept on update, and counted by the index", async () => {
 	const { m, root } = await setup();
 	const file = join(root, "Agent", "Global", "Deploy uses blue green.md");

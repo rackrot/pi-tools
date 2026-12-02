@@ -2,6 +2,8 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from
 import { hostname } from "node:os";
 import { dirname, join, posix } from "node:path";
 import { writeAtomic } from "@rackrot/pi-core/atomic";
+import { Type } from "typebox";
+import Value from "typebox/value";
 import type { Memory } from "./tools.ts";
 import { agentRel, archiveRel } from "./vault.ts";
 
@@ -16,6 +18,14 @@ export interface Use {
 	session: string;
 	kind: UseKind;
 }
+
+const UseLine = Type.Object({
+	ts: Type.String(),
+	path: Type.String(),
+	project: Type.String(),
+	session: Type.String(),
+	kind: Type.Union(Object.keys(KIND_WEIGHT).map((k) => Type.Literal(k))),
+});
 
 const dir = (m: Memory) => posix.join(agentRel(m.cfg), ".usage");
 const hostFile = (m: Memory) =>
@@ -51,10 +61,8 @@ export function recordUse(m: Memory, kind: UseKind, paths: string[]) {
 const parseLines = (text: string): Use[] =>
 	text.split("\n").flatMap((line) => {
 		try {
-			const u = JSON.parse(line) as Use;
-			return typeof u.path === "string" && u.kind in KIND_WEIGHT && !Number.isNaN(Date.parse(u.ts))
-				? [u]
-				: [];
+			const u: unknown = JSON.parse(line);
+			return Value.Check(UseLine, u) && !Number.isNaN(Date.parse(u.ts)) ? [u as Use] : [];
 		} catch {
 			return [];
 		}

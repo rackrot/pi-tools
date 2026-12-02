@@ -20,12 +20,11 @@ import {
 	findSecret,
 	hashText,
 	parseNote,
-	serializeNote,
 	setField,
 } from "@rackrot/pi-core/frontmatter";
 import { walkMarkdown } from "@rackrot/pi-core/fs";
 import { git } from "@rackrot/pi-core/git";
-import { callModel, type ModelRef } from "@rackrot/pi-core/model-call";
+import { Lease, readJsonFile } from "@rackrot/pi-core/schema";
 import { WEEKDAYS } from "@rackrot/pi-core/timer";
 import type { ConsolidateConfig } from "./config.ts";
 import { checkWrite, neighbours } from "./decide.ts";
@@ -38,11 +37,13 @@ import {
 	type NoteType,
 	normalizeTags,
 	refTitle,
+	serializeChecked,
 	supersededBy,
 	TYPES,
 } from "./note.ts";
 import { refreshFolderIndexes, refreshIndex } from "./overview.ts";
-import { type Summarize, summarizeProject } from "./summary.ts";
+import { NoteReply, TagMapReply, TagsReply, VaultState, VerdictReply } from "./schemas.ts";
+import { type Summarize, summarizeProject, summarizer } from "./summary.ts";
 import { TAG_RULES, vocabularyText } from "./tags.ts";
 import {
 	archiveNote,
@@ -370,15 +371,11 @@ export function scopeDirs(m: Memory): string[] {
 }
 
 /** The consolidate and validate model callers; `host` is a pi context in a session or `{ modelRegistry }` in the CLI. */
-export function consolidateModels(host: Parameters<typeof callModel>[0], cfg: ConsolidateConfig) {
-	const caller =
-		(ref: ModelRef, timeoutSeconds: number): Summarize =>
-		(system, prompt) =>
-			callModel(host, ref, { system, prompt, maxTokens: 2000, timeoutSeconds }).then((r) => r.text);
+export function consolidateModels(host: Parameters<typeof summarizer>[0], cfg: ConsolidateConfig) {
 	const { model, timeoutSeconds, validate: v } = cfg;
 	return {
-		call: model && caller(model, timeoutSeconds),
-		validate: v.enabled && v.model ? caller(v.model, v.timeoutSeconds) : undefined,
+		call: model && summarizer(host, model, timeoutSeconds),
+		validate: v.enabled && v.model ? summarizer(host, v.model, v.timeoutSeconds) : undefined,
 	};
 }
 
@@ -432,7 +429,7 @@ const parseReply = (reply: string): Record<string, unknown> => {
 /** Asks the writer model for a note as `{title, body}` and checks it. Throws "rejected: ..." otherwise. */
 async function askNote(run: Run, system: string, prompt: string, max: number) {
 	if (!run.call) throw new Error("no consolidate model configured");
-	const out = parseReply(await run.call(system, prompt));
+	const out = parseReply(await run.call(system, prompt, NoteReply));
 	if (
 		typeof out.title !== "string" ||
 		typeof out.body !== "string" ||
@@ -892,6 +889,7 @@ async function backfillTags(run: Run, dir: string) {
 	const reply = await run.call?.(
 		TAGS_SYSTEM,
 		`Tag vocabulary:\n${vocabularyText(m.cfg.tags.vocabulary)}\n\nExisting tags: ${agentTags(m).join(", ") || "(none)"}\n\nNotes:\n${cands.map((n, i) => `${i}: ${title(n.rel)}: ${n.body.slice(0, 300)}`).join("\n")}`,
+		TagsReply,
 	);
 	const tags = parseReply(reply ?? "").tags as Record<string, unknown> | undefined;
 	for (const [i, n] of cands.entries()) {
@@ -907,7 +905,9 @@ async function proposeTagMerges(run: Run): Promise<Map<string, string>> {
 	const tags = agentTags(m);
 	const out = new Map<string, string>();
 	if (tags.length < 2) return out;
-	const map = parseReply((await run.call?.(TAGMAP_SYSTEM, `Tags: ${tags.join(", ")}`)) ?? "").map;
+	const map = parseReply(
+		(await run.call?.(TAGMAP_SYSTEM, `Tags: ${tags.join(", ")}`, TagMapReply)) ?? "",
+	).map;
 	for (const [from, to] of Object.entries((map ?? {}) as Record<string, unknown>))
 		if (typeof to === "string" && from !== to && tags.includes(from) && tags.includes(to))
 			out.set(from, to);
@@ -1339,7 +1339,7 @@ function writeReview(run: Run, dir: string) {
 	} else
 		writeAtomic(
 			abs,
-			serializeNote(
+			serializeChecked(
 				{ type: "reference", created: stamp, updated: stamp, source: "consolidate" },
 				`# Consolidation ${day(run.now)}\n\nVerdicts not applied; tick or act on them by hand.\n\n${lines}`,
 			),
@@ -1432,6 +1432,7 @@ async function validateItem(
 		const reply = await validator(
 			VALIDATE_SYSTEM,
 			`Proposed change: ${CHANGE[item.kind]}.\nFirst reviewer's question: ${QUESTION[item.kind]} (p=${item.p.toFixed(2)})\n\nNote 1: ${card(n)}${other ? `\n\nNote 2: ${card(other)}` : ""}`,
+			VerdictReply,
 		);
 		let out: { verdict?: unknown; reason?: unknown };
 		try {
@@ -1588,17 +1589,18 @@ async function consolidateScope(run: Run, base: string, since?: number) {
 const statePath = (m: Memory) => posix.join(agentRel(m.cfg), ".consolidate", "state.json");
 
 /** The vault-wide state: `layoutVersion`, and `lastRun` and `lastFull` of the all-scope run. */
-export function readVaultState(m: Memory): Record<string, unknown> {
+export function readVaultState(m: Memory): VaultState {
 	try {
-		return JSON.parse(readFileSync(join(m.cfg.root, statePath(m)), "utf8"));
+		return readJsonFile(join(m.cfg.root, statePath(m)), VaultState) ?? {};
 	} catch {
-		return {};
+		return {}; // fail open; `writeVaultState` refuses to overwrite a file like this
 	}
 }
 
 /** Merges `patch` into the vault-wide state and marks it for the next commit. */
-export function writeVaultState(m: Memory, patch: Record<string, unknown>, label: string) {
+export function writeVaultState(m: Memory, patch: VaultState, label: string) {
 	mkdirSync(join(m.cfg.root, dirname(statePath(m))), { recursive: true });
+	readJsonFile(join(m.cfg.root, statePath(m)), VaultState); // throws on a corrupt file instead of resetting it
 	writeAtomic(join(m.cfg.root, statePath(m)), JSON.stringify({ ...readVaultState(m), ...patch }));
 	m.sync.mark(statePath(m), label);
 }
@@ -1627,7 +1629,7 @@ export function acquireLease(m: Memory, holder: string): boolean {
 			if (!(e as Error).message.startsWith("exists")) throw e;
 			let ts = 0;
 			try {
-				ts = JSON.parse(readFileSync(path, "utf8")).ts;
+				ts = readJsonFile(path, Lease)?.ts ?? 0;
 			} catch {}
 			if (Date.now() - ts <= LEASE_TTL_MS) return false;
 			rmSync(path, { force: true });
@@ -1642,7 +1644,7 @@ export function touchLease(m: Memory) {
 
 export function releaseLease(m: Memory, holder: string) {
 	try {
-		if (JSON.parse(readFileSync(leasePath(m), "utf8")).holder === holder) rmSync(leasePath(m));
+		if (readJsonFile(leasePath(m), Lease)?.holder === holder) rmSync(leasePath(m));
 	} catch {}
 }
 

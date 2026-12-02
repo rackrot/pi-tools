@@ -6,6 +6,7 @@ import { checkWrite } from "./decide.ts";
 import { type Entry, transcriptOf } from "./digest.ts";
 import { IMPORTANCE_GUIDE, normalizeExtraTags, normalizeTags, TYPES } from "./note.ts";
 import { summary } from "./overview.ts";
+import { captureReply } from "./schemas.ts";
 import type { Summarize } from "./summary.ts";
 import { TAG_RULES, vocabularyText } from "./tags.ts";
 import { type Memory, memoryWrite, noteTarget, type WriteParams } from "./tools.ts";
@@ -154,6 +155,7 @@ export async function captureNotes(
 			context.map((c) => c.line),
 			vocabularyText(m.cfg.tags.vocabulary),
 		),
+		captureReply(KINDS, cfg.maxNotes),
 	);
 	m.capture.cursor = last;
 	recordUse(

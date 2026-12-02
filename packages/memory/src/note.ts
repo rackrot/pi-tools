@@ -1,5 +1,8 @@
 import { posix } from "node:path";
-import type { Frontmatter } from "@rackrot/pi-core/frontmatter";
+import { type Frontmatter, serializeNote } from "@rackrot/pi-core/frontmatter";
+import { OkfConcept } from "@rackrot/pi-core/okf";
+import { schemaErrors } from "@rackrot/pi-core/schema";
+import { Type } from "typebox";
 import { aliasTag } from "./tags.ts";
 
 export const TYPES = [
@@ -125,3 +128,30 @@ export const normalizeExtraTags = (extra: unknown, tags: string[] = []) =>
 
 export const LIFECYCLES = ["draft", "active", "deprecated", "archived"] as const;
 export type Lifecycle = (typeof LIFECYCLES)[number];
+
+/** Frontmatter of a note we write: an OKF concept plus our own keys. Reading stays lenient; see `noteErrors`. */
+export const MemoryNote = Type.Object(
+	{
+		...OkfConcept.properties,
+		type: Type.Union(
+			TYPES.map((t) => Type.Literal(t)),
+			{ description: "kind of note" },
+		),
+		importance: Type.Optional(Type.Integer({ minimum: 1, maximum: 5 })),
+		extra_tags: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
+		lifecycle: Type.Optional(Type.Union(LIFECYCLES.map((l) => Type.Literal(l)))),
+		"x-pi-status": Type.Optional(Type.Union([Type.Literal("open"), Type.Literal("done")])),
+		pin: Type.Optional(Type.Boolean()),
+	},
+	{ additionalProperties: true },
+);
+
+/** What is wrong with frontmatter we are about to write; empty when it is a valid note. */
+export const noteErrors = (fm: Frontmatter) => schemaErrors(MemoryNote, fm);
+
+/** `serializeNote` for frontmatter built by code: throws on frontmatter that is not a valid note. */
+export function serializeChecked(fm: Frontmatter, body: string): string {
+	const errors = noteErrors(fm);
+	if (errors.length) throw new Error(`Invalid note frontmatter: ${errors.join("; ")}`);
+	return serializeNote(fm, body);
+}

@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join, posix } from "node:path";
 import { writeAtomic } from "@rackrot/pi-core/atomic";
-import { findSecret, hashText, serializeNote } from "@rackrot/pi-core/frontmatter";
+import { findSecret, hashText } from "@rackrot/pi-core/frontmatter";
+import { serializeChecked } from "./note.ts";
 import { refreshIndex } from "./overview.ts";
 import { type Summarize, withinLength } from "./summary.ts";
 import type { Memory } from "./tools.ts";
@@ -82,7 +83,7 @@ export async function digestSession(
 	if (secret) return `rejected: digest looks like it contains a secret (${secret})`;
 
 	const now = new Date().toISOString();
-	const body = serializeNote(
+	const body = serializeChecked(
 		{ type: "log", created: now, updated: now, source: "session", session: session.id },
 		`# Session ${day}\n\n${out}`,
 	);

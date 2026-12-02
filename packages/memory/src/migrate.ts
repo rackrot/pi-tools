@@ -1,16 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { writeAtomic } from "@rackrot/pi-core/atomic";
-import {
-	hashText,
-	mapFrontmatter,
-	parseNote,
-	serializeNote,
-	setField,
-} from "@rackrot/pi-core/frontmatter";
+import { hashText, mapFrontmatter, parseNote, setField } from "@rackrot/pi-core/frontmatter";
 import { walkMarkdown } from "@rackrot/pi-core/fs";
 import { acquireLease, readVaultState, releaseLease, writeVaultState } from "./consolidate.ts";
-import { linkTo, relPath } from "./note.ts";
+import { linkTo, relPath, serializeChecked } from "./note.ts";
 import { refreshAllIndexes } from "./overview.ts";
 import type { Memory } from "./tools.ts";
 import { agentRel, isSharedTier, nearest, type Tier, tierDir, titleIndex } from "./vault.ts";
@@ -91,7 +85,7 @@ async function migrateTiers(m: Memory): Promise<string> {
 		const now = new Date().toISOString();
 		if (flagged.length) {
 			const rel = posix.join(global, "Inbox", `Migration ${now.slice(0, 10)}.md`);
-			const text = serializeNote(
+			const text = serializeChecked(
 				{ type: "reference", created: now, updated: now, source: "migrate" },
 				`# Migration ${now.slice(0, 10)}\n\nMoved to Global/; move any that are user preferences to User/ by hand.\n\n${flagged.join("\n")}`,
 			);

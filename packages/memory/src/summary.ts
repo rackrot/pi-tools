@@ -3,6 +3,9 @@ import { join, posix } from "node:path";
 import { writeAtomic } from "@rackrot/pi-core/atomic";
 import { findSecret, hashText, parseNote, setField } from "@rackrot/pi-core/frontmatter";
 import { walkMarkdown } from "@rackrot/pi-core/fs";
+import type { ModelRef } from "@rackrot/pi-core/model-call";
+import { type Host, textCaller } from "@rackrot/pi-core/structured";
+import type { TSchema } from "typebox";
 import { linkTo } from "./note.ts";
 import { INDEX_END, INDEX_START, splitIndex, summary } from "./overview.ts";
 import type { Memory } from "./tools.ts";
@@ -22,8 +25,15 @@ export const SYSTEM = [
 	"Reply with the new prose only: no frontmatter, no code fence, no index, no HTML comments.",
 ].join("\n");
 
-/** One model call: system prompt and user prompt in, text out. */
-export type Summarize = (system: string, prompt: string) => Promise<string>;
+/**
+ * One model call: system prompt and user prompt in, text out. With a `schema` the model is asked for
+ * JSON that matches it (see `structuredCall`); callers still read the reply defensively.
+ */
+export type Summarize = (system: string, prompt: string, schema?: TSchema) => Promise<string>;
+
+/** The `Summarize` for one model. */
+export const summarizer = (host: Host, ref: ModelRef, timeoutSeconds: number): Summarize =>
+	textCaller(host, ref, { maxTokens: 2000, timeoutSeconds });
 
 /** Models often overshoot a length target; ask once to shorten before giving up on the output. */
 export async function withinLength(
