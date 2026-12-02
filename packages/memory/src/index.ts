@@ -159,7 +159,7 @@ export default function (pi: ExtensionAPI) {
 				path: ["memory", "consolidate", "enabled"],
 				label: "Consolidate job",
 				description:
-					"Start a detached consolidation at session end when the last run is older than minDays (needs a model and the decision model; default false). `pi-memory consolidate` runs it by hand",
+					"Allow scheduled consolidation (needs a model and the decision model; default false). `pi-memory consolidate` runs it by hand",
 				kind: "boolean",
 			},
 			{
@@ -178,10 +178,12 @@ export default function (pi: ExtensionAPI) {
 				values: ['"auto"', '"review"'],
 			},
 			{
-				path: ["memory", "consolidate", "minDays"],
-				label: "Consolidate min days",
-				description: "Days between runs started at session end (default 7)",
-				kind: "number",
+				path: ["memory", "consolidate", "schedule"],
+				label: "Consolidate schedule",
+				description:
+					"manual, weekly or monthly: a session start or end (or `pi-memory timer install`) starts a whole-vault run when due (default manual)",
+				kind: "enum",
+				values: ['"manual"', '"weekly"', '"monthly"'],
 			},
 			{
 				path: ["memory", "consolidate", "autoThreshold"],
@@ -361,7 +363,7 @@ export default function (pi: ExtensionAPI) {
 				injectBudgetChars: 12000,
 				summary: { model: "anthropic/claude-haiku-5-5", minChanges: 3, timeoutSeconds: 60 },
 				capture: { enabled: true, everyTurns: 10, maxNotes: 3, mode: "auto" },
-				consolidate: { enabled: false, mode: "auto", minDays: 7, autoThreshold: 0.9 },
+				consolidate: { enabled: false, mode: "auto", schedule: "manual", autoThreshold: 0.9 },
 				decision: {
 					enabled: false,
 					provider: "typesafe",
@@ -499,6 +501,7 @@ export default function (pi: ExtensionAPI) {
 					kickEmbeddings(m);
 				}
 				await migrateLayout(m);
+				if (consolidateDue(m)) spawnConsolidate(ctx.cwd);
 			} catch (e) {
 				notify(`memory: ${(e as Error).message}`, "error");
 			}
@@ -631,7 +634,7 @@ export default function (pi: ExtensionAPI) {
 				"warning",
 			);
 		clearTimeout(timer);
-		if (consolidateDue(m)) spawnConsolidate(m, ctx.cwd);
+		if (consolidateDue(m)) spawnConsolidate(ctx.cwd);
 		await m.decider?.close?.().catch(() => {});
 		m.index.close();
 	});

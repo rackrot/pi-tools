@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { writeAtomic } from "./atomic.ts";
-import { acquireLease, releaseLease } from "./consolidate.ts";
+import { acquireLease, readVaultState, releaseLease, writeVaultState } from "./consolidate.ts";
 import { hashText, parseNote, serializeNote } from "./note.ts";
 import type { Memory } from "./tools.ts";
 import { agentRel, isSharedTier, type Tier, tierDir, walkMarkdown } from "./vault.ts";
@@ -9,16 +9,6 @@ import { agentRel, isSharedTier, type Tier, tierDir, walkMarkdown } from "./vaul
 const LAYOUT = 2;
 const QUESTION =
 	"Is the note a preference about how the user wants work done (as opposed to a fact about tools or the environment)?";
-
-const statePath = (m: Memory) => posix.join(agentRel(m.cfg), ".consolidate", "state.json");
-
-function readState(m: Memory): Record<string, unknown> {
-	try {
-		return JSON.parse(readFileSync(join(m.cfg.root, statePath(m)), "utf8"));
-	} catch {
-		return {};
-	}
-}
 
 /**
  * Moves agent notes still loose in the agent folder (layout 1) into `User/` or `Global/`, once per
@@ -29,12 +19,12 @@ function readState(m: Memory): Record<string, unknown> {
  */
 export async function migrateLayout(m: Memory): Promise<string> {
 	const done = "layout is already version 2";
-	if (readState(m).layoutVersion === LAYOUT) return done;
+	if (readVaultState(m).layoutVersion === LAYOUT) return done;
 	const holder = `${process.pid}:migrate`;
 	if (!acquireLease(m, holder)) return "another run holds the lease; migration will retry later";
 	try {
 		await m.sync.pull();
-		if (readState(m).layoutVersion === LAYOUT) return done;
+		if (readVaultState(m).layoutVersion === LAYOUT) return done;
 		const global = `${tierDir(m.cfg, "global", m.project.slug)}/`;
 		const user = `${tierDir(m.cfg, "user", m.project.slug)}/`;
 		const loose = walkMarkdown(m.cfg.root, agentRel(m.cfg)).filter(
@@ -97,12 +87,7 @@ export async function migrateLayout(m: Memory): Promise<string> {
 			m.index.indexFile(rel);
 			m.sync.mark(rel, "migrate");
 		}
-		const state = statePath(m);
-		writeAtomic(
-			join(m.cfg.root, state),
-			JSON.stringify({ ...readState(m), layoutVersion: LAYOUT }),
-		);
-		m.sync.mark(state, "migrate");
+		writeVaultState(m, { layoutVersion: LAYOUT }, "migrate");
 		await m.sync.commit("migrate memory layout v2");
 		m.index.sync();
 		return `migrated ${loose.length} notes (${toUser} to User, ${loose.length - toUser} to Global, ${flagged.length} flagged)`;

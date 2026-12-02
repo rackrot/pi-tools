@@ -16,11 +16,13 @@ import { writeAtomic } from "./atomic.ts";
 import { checkWrite, neighbours } from "./decide.ts";
 import { git } from "./git.ts";
 import { readSupersededBy } from "./index-db.ts";
+import { lastUsed } from "./lifecycle.ts";
 import {
 	type Frontmatter,
 	findSecret,
 	hashText,
 	type NoteType,
+	normalizeTags,
 	parseNote,
 	serializeNote,
 	supersededBy,
@@ -36,7 +38,7 @@ import {
 	noteTarget,
 	type WriteParams,
 } from "./tools.ts";
-import { agentRel, projectRel, walkMarkdown } from "./vault.ts";
+import { agentRel, type Tier, tierDir, walkMarkdown } from "./vault.ts";
 
 const DAY = 86_400_000;
 const LEASE_TTL_MS = 10 * 60_000;
@@ -112,6 +114,12 @@ export interface ConsolidateOptions {
 	validate?: Summarize;
 	/** The consolidate model; without it duplicates are listed for review instead of merged. */
 	call?: Summarize;
+	/** Also consolidate the Global and User tiers, after the projects, and record the vault-wide run state. */
+	all?: boolean;
+	/** Review every note with the model, not just those changed or used since the last run. */
+	full?: boolean;
+	/** Started by the timer or a session: exits when the schedule says nothing is due. */
+	scheduled?: boolean;
 }
 
 interface Run {
@@ -122,7 +130,13 @@ interface Run {
 	call?: Summarize;
 	validate?: Summarize;
 	decider?: Decider;
+	/** Names the scope in logs and git labels: the project slug, `global` or `user`. */
 	slug: string;
+	/** Vault-relative folder of the scope. */
+	dir: string;
+	tier: Tier;
+	/** When set, only these notes go to the model (an incremental run). */
+	focus?: Set<string>;
 	counts: Record<string, number>;
 	total: Record<string, number>;
 	/** What was applied, for the commit message. */
@@ -151,8 +165,7 @@ interface Item {
 }
 const MARK = /\s<!-- consolidate: (\{.*\}) -->$/;
 
-const consolidateDir = (m: Memory, slug: string) =>
-	posix.join(projectRel(m.cfg, slug), ".consolidate");
+const consolidateDir = (dir: string) => posix.join(dir, ".consolidate");
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 function readNote(m: Memory, rel: string): N {
@@ -181,7 +194,7 @@ function projectNotes(m: Memory, dir: string): N[] {
 }
 
 function log(run: Run, e: Entry) {
-	const rel = posix.join(consolidateDir(run.m, run.slug), `changes-${day(run.now)}.jsonl`);
+	const rel = posix.join(consolidateDir(run.dir), `changes-${day(run.now)}.jsonl`);
 	const abs = join(run.m.cfg.root, rel);
 	mkdirSync(dirname(abs), { recursive: true });
 	appendFileSync(
@@ -253,6 +266,7 @@ const protect = (run: Run, v: Verdict, n: N, other?: N) =>
 
 /** Why a note must not be changed automatically, if it must not. */
 function autoBlock(run: Run, n: N): string | undefined {
+	if (run.tier !== "project") return "User and Global notes are only changed after review";
 	if (PROTECTED_TYPES.has(n.type)) return `${n.type} notes are never changed automatically`;
 	if (!AGENT_SOURCES.has(String(n.fm.source))) return `${n.rel} was not written by the agent`;
 	if (run.now - n.mtime < DAY) return `${n.rel} was modified in the last 24h`;
@@ -308,7 +322,7 @@ async function merge(run: Run, a: N, b: N): Promise<string> {
 		title: out.title.trim(),
 		type: (TYPES.includes(a.type as NoteType) ? a.type : "fact") as NoteType,
 		body: out.body.trim(),
-		scope: "project",
+		scope: run.tier,
 		source: "consolidate",
 		supersedes: [a.rel, b.rel],
 	};
@@ -396,7 +410,12 @@ async function judge(run: Run, dir: string, decider: Decider) {
 	m.index.sync();
 	const handled = new Set<string>();
 	const notes = projectNotes(m, dir)
-		.filter((n) => !n.rel.startsWith(`${dir}/Log/`) && !supersededBy(n.fm))
+		.filter(
+			(n) =>
+				!n.rel.startsWith(`${dir}/Log/`) &&
+				!supersededBy(n.fm) &&
+				(!run.focus || run.focus.has(n.rel)),
+		)
 		.sort((a, b) => b.mtime - a.mtime);
 	for (const n of notes) {
 		if (handled.has(n.rel) || !existsSync(n.abs)) continue;
@@ -414,7 +433,7 @@ async function judge(run: Run, dir: string, decider: Decider) {
 			title: title(n.rel),
 			type: n.type as NoteType,
 			body: n.body,
-			scope: "project",
+			scope: run.tier,
 		})
 			.filter(
 				(x) =>
@@ -632,24 +651,39 @@ async function validate(run: Run, dir: string, validator: Summarize) {
 	}
 }
 
-async function consolidateProject(run: Run, base: string) {
-	const { m } = run;
+/** Notes changed or used since `since`, plus those sharing a tag with one of them. */
+function changedSince(run: Run, since: number): Set<string> {
+	const notes = projectNotes(run.m, run.dir);
+	const used = lastUsed(run.m);
+	const touched = (n: N) =>
+		n.mtime > since || Date.parse(String(n.fm.updated)) > since || (used.get(n.rel) ?? 0) > since;
+	const tags = new Set(notes.filter(touched).flatMap((n) => normalizeTags(n.fm.tags)));
+	return new Set(
+		notes
+			.filter((n) => touched(n) || normalizeTags(n.fm.tags).some((t) => tags.has(t)))
+			.map((n) => n.rel),
+	);
+}
+
+/** One tier folder or project: cleanup, model review, review file, validation, and for projects the Overview. */
+async function consolidateScope(run: Run, base: string, since?: number) {
+	const { m, dir } = run;
 	const c = m.cfg.consolidate;
-	const dir = projectRel(m.cfg, run.slug);
 	if (!existsSync(join(m.cfg.root, dir))) return;
-	m.project = { slug: run.slug };
+	if (run.tier === "project") m.project = { slug: run.slug };
+	run.focus = since === undefined ? undefined : changedSince(run, since);
 	run.counts = {};
 	run.lines = [];
 	run.review = [];
 	run.asked = 0;
 	run.validated = {};
 	log(run, { action: "run-start", reason: run.dry ? "dry run" : "run", applied: false });
-	const cdir = join(m.cfg.root, consolidateDir(m, run.slug));
+	const cdir = join(m.cfg.root, consolidateDir(dir));
 	for (const f of existsSync(cdir) ? readdirSync(cdir) : []) {
 		const d = /^changes-(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(f)?.[1];
 		if (!d || run.dry || run.now - Date.parse(d) <= c.logRetentionDays * DAY) continue;
 		rmSync(join(cdir, f));
-		m.sync.mark(posix.join(consolidateDir(m, run.slug), f), run.slug);
+		m.sync.mark(posix.join(consolidateDir(dir), f), run.slug);
 	}
 	await step(run, "deterministic cleanup", () => deterministic(run, dir));
 	if (run.decider) {
@@ -675,12 +709,14 @@ async function consolidateProject(run: Run, base: string) {
 		else await step(run, "validate", () => validate(run, dir, validator));
 	}
 	if (!run.dry) {
-		await step(run, "index", () => refreshIndex(m, false));
-		if (run.call && Object.keys(run.counts).length) {
-			const call = run.call;
-			await step(run, "overview", async () => void (await summarizeProject(m, call)));
+		if (run.tier === "project") {
+			await step(run, "index", () => refreshIndex(m, false));
+			if (run.call && Object.keys(run.counts).length) {
+				const call = run.call;
+				await step(run, "overview", async () => void (await summarizeProject(m, call)));
+			}
 		}
-		const state = posix.join(consolidateDir(m, run.slug), "state.json");
+		const state = posix.join(consolidateDir(dir), "state.json");
 		writeAtomic(join(m.cfg.root, state), JSON.stringify({ lastRun: new Date().toISOString() }));
 		m.sync.mark(state, run.slug);
 	}
@@ -693,6 +729,31 @@ async function consolidateProject(run: Run, base: string) {
 		applied: !run.dry,
 	});
 	for (const [k, v] of Object.entries(run.counts)) run.total[k] = (run.total[k] ?? 0) + v;
+}
+
+const statePath = (m: Memory) => posix.join(agentRel(m.cfg), ".consolidate", "state.json");
+
+/** The vault-wide state: `layoutVersion`, and `lastRun` and `lastFull` of the all-scope run. */
+export function readVaultState(m: Memory): Record<string, unknown> {
+	try {
+		return JSON.parse(readFileSync(join(m.cfg.root, statePath(m)), "utf8"));
+	} catch {
+		return {};
+	}
+}
+
+/** Merges `patch` into the vault-wide state and marks it for the next commit. */
+export function writeVaultState(m: Memory, patch: Record<string, unknown>, label: string) {
+	mkdirSync(join(m.cfg.root, dirname(statePath(m))), { recursive: true });
+	writeAtomic(join(m.cfg.root, statePath(m)), JSON.stringify({ ...readVaultState(m), ...patch }));
+	m.sync.mark(statePath(m), label);
+}
+
+/** Full when forced, or when no full run happened yet this (UTC) calendar month. */
+export function isFullRun(m: Memory, now: number, forced = false): boolean {
+	const last = Date.parse(String(readVaultState(m).lastFull));
+	const month = (t: number) => new Date(t).toISOString().slice(0, 7);
+	return forced || Number.isNaN(last) || month(last) !== month(now);
 }
 
 const leasePath = (m: Memory) => join(m.cfg.root, agentRel(m.cfg), ".consolidate", "lease.json");
@@ -752,8 +813,23 @@ export async function runConsolidate(
 			() => "",
 		);
 		if (!opts.dryRun) await m.sync.pull();
+		if (opts.scheduled && !consolidateDue(m)) return "consolidation is not due; exiting";
+		const now = Date.now();
+		const full = isFullRun(m, now, opts.full);
+		const last = Date.parse(String(readVaultState(m).lastRun));
+		// Incremental only for a whole-vault run that has a previous run to compare with.
+		const since = opts.all && !full && !Number.isNaN(last) ? last : undefined;
+		const scopes: { slug: string; tier: Tier }[] = [
+			...projects.map((slug) => ({ slug, tier: "project" as const })),
+			...(opts.all
+				? [
+						{ slug: "global", tier: "global" as const },
+						{ slug: "user", tier: "user" as const },
+					]
+				: []),
+		];
 		const lines: string[] = [];
-		for (const slug of projects) {
+		for (const { slug, tier } of scopes) {
 			const run: Run = {
 				m,
 				id,
@@ -763,6 +839,8 @@ export async function runConsolidate(
 				validate: opts.validate,
 				decider: m.decider,
 				slug,
+				dir: tierDir(m.cfg, tier, slug),
+				tier,
 				counts: {},
 				total,
 				lines: [],
@@ -775,7 +853,7 @@ export async function runConsolidate(
 				validated: {},
 			};
 			try {
-				await consolidateProject(run, base);
+				await consolidateScope(run, base, since);
 			} catch (e) {
 				log(run, {
 					action: "skip",
@@ -791,13 +869,17 @@ export async function runConsolidate(
 				.map(([k, v]) => `${v} ${k}`)
 				.join(", ") || "no changes";
 		if (opts.dryRun) return `dry run: ${counts} would be applied (see the change log)`;
+		if (opts.all) {
+			const stamp = new Date(now).toISOString();
+			writeVaultState(m, { lastRun: stamp, ...(full && { lastFull: stamp }) }, "consolidate");
+		}
 		await m.sync.commit(`consolidate memory\n\n${lines.join("\n") || "- no changes"}`);
 		const sha = await git(m.cfg.root, ["rev-parse", "HEAD"]).then(
 			(s) => s.trim(),
 			() => "",
 		);
 		if (m.cfg.push === "session") await m.sync.push();
-		return `consolidated: ${counts}${sha && sha !== base ? `; commit ${sha.slice(0, 8)}` : ""}`;
+		return `consolidated${since === undefined ? "" : " (incremental)"}: ${counts}${sha && sha !== base ? `; commit ${sha.slice(0, 8)}` : ""}`;
 	} finally {
 		m.project = original;
 		releaseLease(m, holder);
@@ -805,22 +887,21 @@ export async function runConsolidate(
 	}
 }
 
-/** True when consolidation is enabled and this project's last run was more than `minDays` ago. */
+/** True when scheduled consolidation is on and the weekly or monthly slot since the last run has passed. */
 export function consolidateDue(m: Memory, now = Date.now()): boolean {
-	const { enabled, model, minDays } = m.cfg.consolidate;
-	if (!enabled || !model) return false;
-	try {
-		const state = join(m.cfg.root, consolidateDir(m, m.project.slug), "state.json");
-		return !(now - Date.parse(JSON.parse(readFileSync(state, "utf8")).lastRun) < minDays * DAY);
-	} catch {
-		return true;
-	}
+	const { enabled, model, schedule } = m.cfg.consolidate;
+	if (!enabled || !model || schedule === "manual") return false;
+	const last = Date.parse(String(readVaultState(m).lastRun));
+	if (Number.isNaN(last)) return true;
+	if (schedule === "weekly") return now - last >= 7 * DAY;
+	const d = new Date(now);
+	return last < Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
 }
 
-/** Starts `pi-memory consolidate` for this project detached, so quitting pi does not wait for it. */
-export function spawnConsolidate(m: Memory, cwd: string) {
+/** Starts `pi-memory consolidate --all --scheduled` detached, so quitting pi does not wait for it. */
+export function spawnConsolidate(cwd: string) {
 	const cli = fileURLToPath(new URL("./cli.ts", import.meta.url));
-	spawn(process.execPath, [cli, "consolidate", "--project", m.project.slug], {
+	spawn(process.execPath, [cli, "consolidate", "--all", "--scheduled"], {
 		cwd,
 		detached: true,
 		stdio: "ignore",

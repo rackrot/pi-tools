@@ -16,7 +16,7 @@ import type { Decider } from "@rackrot/pi-core/decision";
 import { writeAtomic } from "../src/atomic.ts";
 import { captureNotes } from "../src/capture.ts";
 import { loadConfig } from "../src/config.ts";
-import { runConsolidate } from "../src/consolidate.ts";
+import { consolidateDue, isFullRun, runConsolidate, writeVaultState } from "../src/consolidate.ts";
 import { checkWrite, filterRelevant } from "../src/decide.ts";
 import { digestSession } from "../src/digest.ts";
 import { GitSync } from "../src/git.ts";
@@ -977,4 +977,85 @@ test("validator rejection is final, and a verdict whose note changed expires wit
 		.map((e) => e.result)
 		.sort();
 	assert.deepEqual(results, ["expired", "reject"]);
+});
+
+test("schedule decides when a run is due and when it is full", async () => {
+	const { m } = await setup();
+	const c = m.cfg.consolidate;
+	const day = 86_400_000;
+	const now = Date.parse("2026-03-15T12:00:00Z");
+	Object.assign(c, { enabled: true, model: "a/b", schedule: "weekly" });
+	writeVaultState(m, { lastRun: new Date(now - 6 * day).toISOString() }, "test");
+	assert.equal(consolidateDue(m, now), false);
+	assert.equal(consolidateDue(m, now + 2 * day), true);
+	c.schedule = "manual";
+	assert.equal(consolidateDue(m, now + 30 * day), false);
+
+	c.schedule = "weekly";
+	writeVaultState(m, { lastFull: "2026-02-20T00:00:00Z" }, "test");
+	assert.equal(isFullRun(m, now), true); // first run of March
+	writeVaultState(m, { lastFull: "2026-03-02T00:00:00Z" }, "test");
+	assert.equal(isFullRun(m, now), false);
+	assert.equal(isFullRun(m, now, true), true);
+});
+
+test("an incremental run asks the model only about changed or used notes and their tag cluster; User verdicts go to review", async () => {
+	const { m, root } = await setup();
+	const body = "Deploys go through the blue green switch on the load balancer.";
+	seed(m, "Touched", body, 2, { tags: ["deploy"] });
+	seed(m, "Tagged", body, 60, { tags: ["deploy"] });
+	seed(m, "Untouched", body, 60);
+	const day = 86_400_000;
+	writeVaultState(
+		m,
+		{ lastRun: new Date(Date.now() - 5 * day).toISOString(), lastFull: new Date().toISOString() },
+		"test",
+	);
+	const asked: string[] = [];
+	m.decider = {
+		ask: async (state, q) => {
+			asked.push((state as { note: { title: string } }).note.title);
+			return Object.fromEntries(Object.keys(q).map((k) => [k, 0]));
+		},
+	};
+	await runConsolidate(m, [m.project.slug], { all: true });
+	assert.deepEqual(asked.sort(), ["Tagged", "Touched"]);
+
+	const user = join(root, "Agent", "User");
+	mkdirSync(user, { recursive: true });
+	for (const [name, days] of [
+		["Pref A", 60],
+		["Pref B", 59],
+	] as const) {
+		const file = join(user, `${name}.md`);
+		const at = new Date(Date.now() - days * day);
+		writeFileSync(
+			file,
+			serializeNote(
+				{ type: "fact", source: "agent", created: at.toISOString(), updated: at.toISOString() },
+				body,
+			),
+		);
+		utimesSync(file, at, at);
+	}
+	m.decider = {
+		ask: async (state, q) =>
+			Object.fromEntries(
+				Object.keys(q).map((k) => [
+					k,
+					(state as { note: { title: string } }).note.title === "Pref A" &&
+					k.startsWith("outdated:")
+						? 0.95
+						: 0,
+				]),
+			),
+	};
+	await runConsolidate(m, [], { all: true, full: true });
+	assert.doesNotMatch(readFileSync(join(user, "Pref A.md"), "utf8"), /superseded/);
+	const review = readdirSync(join(user, "Inbox")).find((f) => f.startsWith("Consolidation "));
+	assert.ok(review);
+	assert.match(
+		readFileSync(join(user, "Inbox", review), "utf8"),
+		/\[\[Pref A\]\].*only changed after review/,
+	);
 });

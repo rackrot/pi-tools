@@ -47,8 +47,8 @@ export interface ConsolidateConfig {
 	model?: ModelRef;
 	/** `auto` applies verdicts above `autoThreshold`; `review` applies nothing and lists every verdict in Inbox/. */
 	mode: "auto" | "review";
-	/** Days between runs started from the session-end hook. */
-	minDays: number;
+	/** How often a session or the systemd timer starts a whole-vault run; `manual` never does. */
+	schedule: "manual" | "weekly" | "monthly";
 	autoThreshold: number;
 	/** Verdicts from here up to `autoThreshold` are listed for review. */
 	reviewThreshold: number;
@@ -193,7 +193,12 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 			enabled: con((j) => (typeof j.enabled === "boolean" ? j.enabled : undefined)) ?? false,
 			model: con((j) => parseRef(j.model)) ?? sum((j) => parseRef(j.model)),
 			mode: con((j) => (j.mode === "auto" || j.mode === "review" ? j.mode : undefined)) ?? "auto",
-			minDays: con((j) => posInt(j.minDays)) ?? 7,
+			schedule:
+				con((j) =>
+					j.schedule === "manual" || j.schedule === "weekly" || j.schedule === "monthly"
+						? j.schedule
+						: undefined,
+				) ?? "manual",
 			autoThreshold,
 			reviewThreshold: Math.min(con((j) => unit(j.reviewThreshold)) ?? 0.6, autoThreshold),
 			maxChanges: con((j) => posInt(j.maxChanges)),
