@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/rackrot/pi-tools/compare/pi-skills-v0.5.0...pi-skills-v0.6.0) (2026-12-02)
+
+
+### Features
+
+* **skills:** add greenmask and arcave skills ([f1a9b04](https://github.com/rackrot/pi-tools/commit/f1a9b044326aa6ee6ffcec9f30f1026d31bdcaaa))
+
 ## [0.5.0](https://github.com/rackrot/pi-tools/compare/pi-skills-v0.4.0...pi-skills-v0.5.0) (2026-12-02)
 
 
