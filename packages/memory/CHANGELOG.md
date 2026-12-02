@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/rackrot/pi-tools/compare/pi-memory-v2.0.0...pi-memory-v2.0.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **memory:** run pi-memory CLI via jiti so it works from node_modules ([d4bb0f7](https://github.com/rackrot/pi-tools/commit/d4bb0f75e514c1fdc93d458911b8c85b6bad8b5e))
+
 ## [2.0.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v1.4.0...pi-memory-v2.0.0) (2026-12-02)
 
 
