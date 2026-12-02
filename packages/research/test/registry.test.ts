@@ -192,3 +192,41 @@ test("credentials and the email only go to their own hosts, redirects cannot lea
 	);
 	await assert.rejects(guarded("http://169.254.169.254/latest"), /not allowed/);
 });
+
+test("latest reads npm directly, falls back to the mirror on failure, and treats a 404 as not found", async () => {
+	let asked = 0;
+	const client = {
+		bulkLookup: async () => {
+			asked++;
+			return {
+				results: new Map([["pkg:npm/lag", { latest_release_number: "0.2.0" }]]),
+				failures: [],
+			};
+		},
+	} as never;
+	const ok = stub({ "registry.npmjs.org/lag/latest": () => json({ version: "0.3.0" }) });
+	assert.deepEqual(
+		(await createRegistry({ client, fetch: ok.fetch }).latest(["npm:lag"])).get("npm:lag"),
+		{
+			version: "0.3.0",
+		},
+	);
+	assert.equal(asked, 0);
+
+	const down = stub({ "registry.npmjs.org/lag/latest": () => new Response("", { status: 503 }) });
+	assert.deepEqual(
+		(await createRegistry({ client, fetch: down.fetch }).latest(["npm:lag"])).get("npm:lag"),
+		{
+			version: "0.2.0",
+		},
+	);
+
+	const gone = stub({ "registry.npmjs.org/lag/latest": () => new Response("", { status: 404 }) });
+	assert.deepEqual(
+		(await createRegistry({ client, fetch: gone.fetch }).latest(["npm:lag"])).get("npm:lag"),
+		{
+			error: "not found",
+		},
+	);
+	assert.equal(asked, 1);
+});

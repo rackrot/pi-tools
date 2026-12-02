@@ -207,6 +207,31 @@ export function createRegistry(o: RegistryOptions = {}) {
 		dataSyncedAt: date(p.last_synced_at),
 	});
 
+	/** The latest stable version straight from npm, crates.io or nuget, which the ecosyste.ms mirror can lag. */
+	async function directLatest(subject: string): Promise<string> {
+		const [prefix, ...rest] = subject.split(":");
+		const name = rest.join(":");
+		let v: string | undefined;
+		if (prefix === "npm")
+			v = str(obj(await getJson(`${NPM}/${name.replace("/", "%2F")}/latest`)).version);
+		else if (prefix === "crates")
+			v = str(
+				obj(obj(await getJson(`${CRATES}/api/v1/crates/${encodeURIComponent(name)}`)).crate)
+					.max_stable_version,
+			);
+		else {
+			// The search matches loosely: take only the exact id.
+			const url = `${NUGET}/query?q=packageid:${encodeURIComponent(name)}&prerelease=false&take=5`;
+			const hit = arr(obj(await getJson(url)).data).find(
+				(d) => str(obj(d).id)?.toLowerCase() === name,
+			);
+			v = str(obj(hit).version);
+			if (!hit) throw new Error("HTTP 404");
+		}
+		if (!v) throw new Error("no stable release");
+		return v;
+	}
+
 	/** Latest release of a GitHub repository: the newest release, else the newest tag. */
 	async function ghLatest(subject: string): Promise<string> {
 		const repo = subject.slice(3);
@@ -327,11 +352,25 @@ export function createRegistry(o: RegistryOptions = {}) {
 			const out = new Map<string, LatestResult>();
 			const { registry, gh, errors } = split(subjects);
 			for (const e of errors) out.set(e.subject, { error: e.error });
-			const { found, failed } = await lookup(registry).catch((e) => ({
+			// Registries first. A 404 means the package does not exist; any other failure falls back to the mirror.
+			const mirror: string[] = [];
+			await Promise.all(
+				registry.map(async (s) => {
+					if (!["npm", "crates", "nuget"].includes(s.split(":")[0])) return void mirror.push(s);
+					try {
+						out.set(s, { version: await directLatest(s) });
+					} catch (e) {
+						const m = (e as Error).message;
+						if (m.endsWith("HTTP 404")) out.set(s, { error: "not found" });
+						else mirror.push(s);
+					}
+				}),
+			);
+			const { found, failed } = await lookup(mirror).catch((e) => ({
 				found: new Map<string, Obj>(),
-				failed: new Map(registry.map((s) => [s, (e as Error).message] as const)),
+				failed: new Map(mirror.map((s) => [s, (e as Error).message] as const)),
 			}));
-			for (const s of registry) {
+			for (const s of mirror) {
 				const v = str(found.get(s)?.latest_release_number);
 				out.set(s, v ? { version: v } : { error: failed.get(s) ?? "no release listed" });
 			}
