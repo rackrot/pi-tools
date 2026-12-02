@@ -51,6 +51,7 @@ Shutdown only queues a session. Nothing calls a model until you ask:
 - `/wiki-drain` in pi, or `pi-wiki drain` in a shell, ingests queued sessions oldest first with `wiki.model`. It stops once `maxCharsPerRun` transcript characters are spent (the first session always runs) and leaves the rest queued.
 - Per session: the transcript (user and assistant prose, tool calls dropped; secrets replaced by `[redacted]` before the model sees it), the existing page list, and pi-memory's digest of the session if one exists (read-only) go into ONE model call. The reply is validated and applied by `applyProposal`. A rejected reply is retried once with the reasons; if still rejected the session is recorded as failed in `.pi-wiki/failed.json`, nothing is written and it leaves the queue. Sessions with fewer than 3 user messages are skipped.
 - A model error (network, limits) stops the drain and leaves the session queued.
+- Shutdown queues a session only if its file exists (pi writes it with the first message; `--no-session` has none) and records the host. A drain on another host leaves items written elsewhere queued; a missing file on the same host is recorded as failed and dropped.
 - A proposal over `maxPagesPerIngest` is saved to `.pi-wiki/review/<session>.json` instead of applied.
 - A lease (`.pi-wiki/lease.json`, 10 minute expiry) stops two drains running at once. Re-running after a crash is safe.
 

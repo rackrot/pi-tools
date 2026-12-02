@@ -27,6 +27,8 @@ export const Queue = Type.Array(
 	Type.Object({
 		id: Type.String(),
 		file: Type.Optional(Type.String()),
+		/** Host that wrote `file`; the path means nothing on another machine. */
+		host: Type.Optional(Type.String()),
 		cwd: Type.String(),
 		at: Type.String(),
 	}),

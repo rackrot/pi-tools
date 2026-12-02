@@ -109,6 +109,10 @@ Put code here only when two or more packages need it.
 
 > Published with `pnpm publish` so the `workspace:` dependency ranges resolve to real versions; earlier releases were not installable from npm.
 
+## /init-deep
+
+`/init-deep [focus]` asks the agent to create or update the root `AGENTS.md`, `ARCHITECTURE.md` and `STRUCTURE.md`, then review the directories and add a nested `AGENTS.md` only where a subtree materially differs (at most 10 per run). It edits in place, marks unverifiable facts `UNCONFIRMED` and does not commit. Text after the command is appended to the prompt.
+
 ## Usage log
 
 Records which tools, skills, agents and commands get used in `<agentDir>/rackrot/usage.sqlite`, so

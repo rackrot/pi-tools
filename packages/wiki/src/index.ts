@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { hostname } from "node:os";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { registerConfigSection } from "@rackrot/pi-core/config-ui";
 import { loadConfig } from "./config.ts";
@@ -138,9 +140,13 @@ export default function (pi: ExtensionAPI) {
 		if (!cfg.enabled || !cfg.root) return;
 		try {
 			const sm = ctx.sessionManager;
+			// pi writes the session file with the first message, and an in-memory session has none.
+			const file = sm.getSessionFile();
+			if (!file || !existsSync(file)) return;
 			enqueue(openWiki(cfg), {
 				id: sm.getSessionId(),
-				file: sm.getSessionFile(),
+				file,
+				host: hostname(),
 				cwd: ctx.cwd,
 				at: new Date().toISOString(),
 			});

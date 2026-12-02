@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { test } from "node:test";
 import { drainQueue, readFailed, readQueue } from "../src/drain.ts";
@@ -141,4 +141,18 @@ test("budget leaves later sessions queued; dry-run writes nothing", async () => 
 		["sess-2"],
 	);
 	assert.equal(r.left, 1);
+});
+
+test("a missing session file is dropped, unless another host wrote it", async () => {
+	const { root, w } = setup();
+	await initWiki(w);
+	enqueue(w, { id: "gone", file: join(root, "nope.jsonl"), host: hostname(), cwd: root, at: "1" });
+	enqueue(w, { id: "elsewhere", file: "/other/s.jsonl", host: "another-host", cwd: root, at: "2" });
+	await drainQueue(w, deps([], []));
+	assert.deepEqual(
+		readQueue(w).map((q) => q.id),
+		["elsewhere"],
+	);
+	assert.ok(readFailed(w).gone);
+	assert.equal(readFailed(w).elsewhere, undefined);
 });
