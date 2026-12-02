@@ -53,7 +53,7 @@ export default function (pi: ExtensionAPI) {
 				description:
 					"manual, daily, weekly or monthly: `/wiki-timer install` or `pi-wiki timer install` sets up the systemd timer that runs `pi-wiki drain` (default manual)",
 				kind: "enum",
-				values: ['"manual"', '"daily"', '"weekly"', '"monthly"'],
+				values: ["manual", "daily", "weekly", "monthly"],
 			},
 			{
 				path: ["wiki", "scheduleTime"],
@@ -66,7 +66,7 @@ export default function (pi: ExtensionAPI) {
 				label: "Schedule weekday",
 				description: "Weekly run day (default mon)",
 				kind: "enum",
-				values: ['"mon"', '"tue"', '"wed"', '"thu"', '"fri"', '"sat"', '"sun"'],
+				values: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
 			},
 			{
 				path: ["wiki", "scheduleDayOfMonth"],
