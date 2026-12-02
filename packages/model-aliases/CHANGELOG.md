@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/rackrot/pi-tools/compare/pi-model-aliases-v0.3.1...pi-model-aliases-v0.4.0) (2026-12-02)
+
+
+### Features
+
+* **core:** resolve alias/* models in callModel with usage failover ([2d7a23e](https://github.com/rackrot/pi-tools/commit/2d7a23e9cd987415fd6f89799906684a5785e76e))
+
 ## [0.3.1](https://github.com/rackrot/pi-tools/compare/pi-model-aliases-v0.3.0...pi-model-aliases-v0.3.1) (2026-12-01)
 
 
