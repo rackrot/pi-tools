@@ -221,7 +221,7 @@ export interface WriteParams {
 	supersedes?: string[];
 	/** Frontmatter `source`; default "agent". */
 	source?: string;
-	/** Write to the project's Inbox/ instead of the type's folder, for review. */
+	/** Write to the tier's Inbox/ instead of the type's folder, for review. */
 	inbox?: boolean;
 }
 
@@ -261,7 +261,7 @@ export function noteTarget(m: Memory, p: WriteParams) {
 		name,
 		rel: posix.join(
 			dir,
-			p.scope === "project" ? (p.inbox ? "Inbox" : (SUBFOLDER[p.type] ?? "")) : "",
+			p.inbox ? "Inbox" : p.scope === "project" ? (SUBFOLDER[p.type] ?? "") : "",
 			`${name}.md`,
 		),
 	};

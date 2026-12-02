@@ -21,6 +21,7 @@ import { checkWrite, filterRelevant } from "../src/decide.ts";
 import { digestSession } from "../src/digest.ts";
 import { GitSync } from "../src/git.ts";
 import { buildInjection, injectionFor, resetInjection } from "../src/inject.ts";
+import { migrateLayout } from "../src/migrate.ts";
 import { findSecret, hashText, serializeNote } from "../src/note.ts";
 import { INDEX_END, INDEX_START } from "../src/overview.ts";
 import { summarizeProject } from "../src/summary.ts";
@@ -104,6 +105,56 @@ test("a user-scope note lands in User/ and is only found by user scope", async (
 	assert.match(await memorySearch(m, { ...q, scope: "user" }), /Agent\/User\/Prefers tabs\.md/);
 	assert.match(await memorySearch(m, { ...q, scope: "project" }), /No notes match/);
 	assert.match(await memorySearch(m, { ...q, scope: "global" }), /No notes match/);
+});
+
+test("migration sorts loose agent notes into tiers, flags uncertain ones, and runs once", async () => {
+	const { m, root } = await setup();
+	mkdirSync(join(root, "Agent", "Sub"), { recursive: true });
+	writeFileSync(join(root, "Agent", "Likes tabs.md"), "---\ntype: fact\n---\nUser prefers tabs.\n");
+	writeFileSync(
+		join(root, "Agent", "Sub", "Uses make.md"),
+		"---\ntype: fact\n---\nBuild with make.\n",
+	);
+	writeFileSync(join(root, "Agent", "Odd.md"), "---\ntype: fact\n---\nSomething odd.\n");
+	const odds: Record<string, number> = { "Likes tabs": 0.95, "Uses make": 0.02, Odd: 0.5 };
+	m.decider = { ask: async (s: { note: { title: string } }) => ({ user: odds[s.note.title] }) };
+
+	await migrateLayout(m);
+	assert.ok(existsSync(join(root, "Agent", "User", "Likes tabs.md")));
+	assert.ok(existsSync(join(root, "Agent", "Global", "Sub", "Uses make.md")));
+	assert.ok(existsSync(join(root, "Agent", "Global", "Odd.md")));
+	const review = readFileSync(
+		join(root, "Agent", "Global", "Inbox", `Migration ${new Date().toISOString().slice(0, 10)}.md`),
+		"utf8",
+	);
+	assert.match(review, /re-tier\? \[\[Odd\]\]/);
+	assert.ok(!review.includes("Uses make") && !review.includes("Likes tabs"));
+	assert.equal(sh(root, "log", "-1", "--format=%s"), "migrate memory layout v2\n");
+
+	const head = sh(root, "rev-parse", "HEAD");
+	await migrateLayout(m);
+	assert.equal(sh(root, "rev-parse", "HEAD"), head);
+});
+
+test("migration without a decision model puts every loose note in Global and flags it", async () => {
+	const { m, root } = await setup();
+	mkdirSync(join(root, "Agent"), { recursive: true });
+	writeFileSync(join(root, "Agent", "Likes tabs.md"), "---\ntype: fact\n---\nUser prefers tabs.\n");
+	await migrateLayout(m);
+	assert.ok(existsSync(join(root, "Agent", "Global", "Likes tabs.md")));
+	assert.match(
+		readFileSync(
+			join(
+				root,
+				"Agent",
+				"Global",
+				"Inbox",
+				`Migration ${new Date().toISOString().slice(0, 10)}.md`,
+			),
+			"utf8",
+		),
+		/re-tier\? \[\[Likes tabs\]\]/,
+	);
 });
 
 test("stale-write guard and vault boundaries", async () => {

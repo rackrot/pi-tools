@@ -111,6 +111,14 @@ records the remote; if a different remote already owns that slug, `<org>-<repo>`
 stored, so project notes work across machines. Notes have `type`, `created`, `updated`, `source`, and optionally
 `pin`, `status` (handoffs) and `confidence`.
 
+### Upgrading to 2.0
+
+Agent notes used to live loose in `<agentDir>/`. On the next session start (or `pi-memory migrate`) they are moved once into
+`User/` (preferences) or `Global/` (tools and environment), keeping subfolders, in one commit `migrate memory layout v2`.
+With a decision model, a note goes to `User/` at p >= 0.9 and to `Global/` otherwise; without one everything goes to
+`Global/`. Uncertain notes are listed in `Global/Inbox/Migration <date>.md` to re-tier by hand. Links are by title, so none
+break. Progress is recorded as `layoutVersion` in `<agentDir>/.consolidate/state.json`; a run skips while a consolidation holds the lease.
+
 ## Tools
 
 `memory_search` (project, user, global, vault or all; BM25 plus vectors, optional reranker), `memory_read`, `memory_write`,

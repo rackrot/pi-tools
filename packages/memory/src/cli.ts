@@ -6,11 +6,13 @@ import { getAgentDir, ModelRegistry, ModelRuntime } from "@earendil-works/pi-cod
 import { callModel, type ModelRef } from "@rackrot/pi-core/model-call";
 import { loadConfig } from "./config.ts";
 import { runConsolidate } from "./consolidate.ts";
+import { migrateLayout } from "./migrate.ts";
 import type { Summarize } from "./summary.ts";
 import { createMemory } from "./tools.ts";
 import { type ConfiguredConfig, projectRel } from "./vault.ts";
 
-const USAGE = "usage: pi-memory consolidate [--project <slug>] [--dry-run]";
+const USAGE =
+	"usage: pi-memory consolidate [--project <slug>] [--dry-run]\n       pi-memory migrate";
 
 async function main(argv: string[]) {
 	const { positionals, values } = parseArgs({
@@ -18,7 +20,7 @@ async function main(argv: string[]) {
 		allowPositionals: true,
 		options: { project: { type: "string" }, "dry-run": { type: "boolean" } },
 	});
-	if (positionals[0] !== "consolidate") throw new Error(USAGE);
+	if (positionals[0] !== "consolidate" && positionals[0] !== "migrate") throw new Error(USAGE);
 	const cwd = process.cwd();
 	const agentDir = getAgentDir();
 	const cfg = loadConfig(cwd, agentDir);
@@ -30,6 +32,10 @@ async function main(argv: string[]) {
 	// Writes must not start background embedding in a short-lived process.
 	m.embedder = m.reranker = undefined;
 	try {
+		if (positionals[0] === "migrate") {
+			console.log(await migrateLayout(m));
+			return;
+		}
 		const { model, timeoutSeconds, validate: v } = cfg.consolidate;
 		const modelRegistry = new ModelRegistry(
 			await ModelRuntime.create({

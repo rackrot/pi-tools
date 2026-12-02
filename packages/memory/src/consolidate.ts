@@ -700,7 +700,7 @@ const leaseBody = (holder: string) => JSON.stringify({ holder, ts: Date.now() })
 let holding: string | undefined;
 
 /** Takes the vault-wide lease with an exclusive create; a lease older than the TTL belonged to a dead run. */
-function acquireLease(m: Memory, holder: string): boolean {
+export function acquireLease(m: Memory, holder: string): boolean {
 	const path = leasePath(m);
 	mkdirSync(dirname(path), { recursive: true });
 	for (let attempt = 0; attempt < 2; attempt++) {
@@ -725,7 +725,7 @@ function touchLease(m: Memory) {
 	if (holding) writeAtomic(leasePath(m), leaseBody(holding));
 }
 
-function releaseLease(m: Memory, holder: string) {
+export function releaseLease(m: Memory, holder: string) {
 	try {
 		if (JSON.parse(readFileSync(leasePath(m), "utf8")).holder === holder) rmSync(leasePath(m));
 	} catch {}

@@ -16,6 +16,7 @@ import { consolidateDue, spawnConsolidate } from "./consolidate.ts";
 import { digestSession } from "./digest.ts";
 import { isRepoRoot } from "./git.ts";
 import { injectionFor, resetInjection } from "./inject.ts";
+import { migrateLayout } from "./migrate.ts";
 import { type Summarize, summarizeProject } from "./summary.ts";
 import { createMemory, kickEmbeddings, type Memory, registerTools } from "./tools.ts";
 import { type ConfiguredConfig, guardReason, inspectRoot, nextSteps, setupVault } from "./vault.ts";
@@ -497,6 +498,7 @@ export default function (pi: ExtensionAPI) {
 					m.index.sync();
 					kickEmbeddings(m);
 				}
+				await migrateLayout(m);
 			} catch (e) {
 				notify(`memory: ${(e as Error).message}`, "error");
 			}
