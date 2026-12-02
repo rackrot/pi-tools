@@ -3,7 +3,7 @@
 
 **Version 0.3**
 
-OKF is an open format for *knowledge*: the metadata, context, and curated insight about data and systems. People and agents can read it. People write it, agents generate it, organizations exchange it, and people and agents consume it.
+OKF is an open format for _knowledge_: the metadata, context, and curated insight about data and systems. People and agents can read it. People write it, agents generate it, organizations exchange it, and people and agents consume it.
 
 The format is intentionally minimal: a directory of Markdown files with YAML frontmatter. OKF has no schema registry, no central authority, and no required tools. If you can `cat` a file, you can read OKF. If you can `git clone` a repository, you can ship it.
 
@@ -41,7 +41,7 @@ OKF makes provenance, trust, freshness, lifecycle, and attestation first-class. 
 
 - Define a fixed taxonomy of concept types.
 - Prescribe storage, serving, or query infrastructure.
-- Replace domain-specific schemas (Avro, Protobuf, OpenAPI, and others). OKF *refers to* them. It does not replace them.
+- Replace domain-specific schemas (Avro, Protobuf, OpenAPI, and others). OKF _refers to_ them. It does not replace them.
 - Specify a packaging or invocation standard for the code that an executor or attester refers to. OKF fixes the interface, not the packaging.
 
 ---
@@ -99,10 +99,10 @@ A bundle MAY be distributed as:
 
 These filenames have a defined meaning at all levels of the hierarchy. Producers MUST NOT use them for concepts. Consumers MUST NOT treat them as concepts, whatever frontmatter they contain.
 
-| Filename | Purpose |
-| :---- | :---- |
+| Filename   | Purpose                                        |
+| :--------- | :--------------------------------------------- |
 | `index.md` | Directory listing and bundle metadata. See §8. |
-| `log.md` | History of changes. See §9. |
+| `log.md`   | History of changes. See §9.                    |
 
 Tags are first-class through the `tags` frontmatter field (§4.1). OKF does not specify a file format that collects documents by tag. A consumer that shows a tag view can make one when it reads the bundle, from a scan of frontmatter.
 
@@ -174,10 +174,10 @@ The body is CommonMark, with GitHub Flavored Markdown (GFM) tables and footnotes
 
 No body sections are required. These headings have a **conventional** meaning:
 
-| Heading | Purpose |
-| :---- | :---- |
-| `# Schema` | A structured description of the columns or fields of an asset. |
-| `# Examples` | Concrete usage examples, frequently as fenced code blocks. |
+| Heading         | Purpose                                                           |
+| :-------------- | :---------------------------------------------------------------- |
+| `# Schema`      | A structured description of the columns or fields of an asset.    |
+| `# Examples`    | Concrete usage examples, frequently as fenced code blocks.        |
 | `# Computation` | The sanctioned computation of an Attested Computation. See §10.3. |
 
 To attribute one claim to an external source, use a Markdown footnote whose label is the `id` of a `sources` entry (§5.1). Do not use a list of citations in the body.
@@ -242,10 +242,10 @@ These frontmatter families answer three questions from frontmatter only: "Where 
 
 **Timestamps.** The timestamp keys are `generated.at`, `verified[].at`, `stale_after`, `sources[].last_modified`, `usage_window.from`, and `usage_window.to`. Each value has one of two forms from RFC 3339 (a profile of ISO 8601). No other form is valid.
 
-| Form | RFC 3339 rule | Example | Meaning |
-| :---- | :---- | :---- | :---- |
-| Date-time | `date-time` | `"2026-06-30T14:00:00Z"` | That instant. |
-| Date only | `full-date` | `"2026-06-30"` | The start of that day in UTC (`2026-06-30T00:00:00Z`). |
+| Form      | RFC 3339 rule | Example                  | Meaning                                                |
+| :-------- | :------------ | :----------------------- | :----------------------------------------------------- |
+| Date-time | `date-time`   | `"2026-06-30T14:00:00Z"` | That instant.                                          |
+| Date only | `full-date`   | `"2026-06-30"`           | The start of that day in UTC (`2026-06-30T00:00:00Z`). |
 
 - Consumers MUST accept a quoted string and a YAML-native timestamp. A YAML-native date value means the start of that day in UTC.
 - Producers SHOULD use the date-time form for `generated.at` and `verified[].at`, because consumers compare these two values (§5.3).
@@ -274,7 +274,7 @@ Each `sources` entry has these keys:
 - `title`: Optional. A label for humans.
 - The optional credibility signals `author`, `usage_count`, and `last_modified`. The next paragraphs describe them.
 
-**Source credibility signals.** OKF records objective signals for each source. A consumer uses them to decide how much to trust a concept, from the sources that the concept came from. OKF does not store a credibility score, for three reasons: a score is subjective, it is not portable between consumers, and it becomes stale. A consumer *infers* credibility from the signals, in the same way that it calculates trust tiers (§5.3). Each signal is optional and is a key of a `sources` entry:
+**Source credibility signals.** OKF records objective signals for each source. A consumer uses them to decide how much to trust a concept, from the sources that the concept came from. OKF does not store a credibility score, for three reasons: a score is subjective, it is not portable between consumers, and it becomes stale. A consumer _infers_ credibility from the signals, in the same way that it calculates trust tiers (§5.3). Each signal is optional and is a key of a `sources` entry:
 
 - `author`: Who or what made the source, as an actor (§7). An authority signal.
 - `usage_count`: How frequently something used `resource` (dashboard views, query runs, page reads) during `usage_window`. An adoption and liveness signal. For one artifact, it is the use count of that artifact. For a scope descriptor, it is the number of uses in the scope that touch the concept.
@@ -297,7 +297,7 @@ The footnote label is the join key into `sources`. Consumers find the attributio
 
 ### 5.2 Trust: `generated` and `verified`
 
-`generated` records how the current content was made. `verified` records who or what confirmed the content against its sources or its `resource`. OKF keeps these two fields separate, because the actor that *wrote* a concept is not necessarily the actor that *confirmed* it.
+`generated` records how the current content was made. `verified` records who or what confirmed the content against its sources or its `resource`. OKF keeps these two fields separate, because the actor that _wrote_ a concept is not necessarily the actor that _confirmed_ it.
 
 ```
 generated: { by: reference_agent/gemini-2.5-pro, at: "2026-06-20T22:53:05Z" }
@@ -396,7 +396,7 @@ See the [customers table](/tables/customers.md) for the join key.
 
 A link refers to a concept when its target, without a `#fragment`, resolves (§6) to a concept file (§3.2). A link to an asset, a directory, or a file that is not a concept is valid, but it does not refer to a concept.
 
-**Meaning of a link.** A link from concept A to concept B asserts a *relationship*. The text near the link tells the specific kind (references, joins-with, depends-on). The link itself does not. Consumers that make a graph view usually treat all links as directed edges of an untyped relationship. Only `[text](target)` links (and reference-style links) are links. Other syntaxes, for example `[[wikilinks]]`, are not links in OKF.
+**Meaning of a link.** A link from concept A to concept B asserts a _relationship_. The text near the link tells the specific kind (references, joins-with, depends-on). The link itself does not. Consumers that make a graph view usually treat all links as directed edges of an untyped relationship. Only `[text](target)` links (and reference-style links) are links. Other syntaxes, for example `[[wikilinks]]`, are not links in OKF.
 
 Consumers MUST accept broken links. A link whose target is not in the bundle is not malformed. It can be knowledge that nobody has written yet.
 
@@ -426,10 +426,10 @@ Fields that record an identity (`generated.by`, `verified[].by`, and `sources[].
 - `<producer>/<version>` for agents and tools, for example `reference_agent/gemini-2.5-pro`.
 - `<scheme>:<id>` for other actors. The `id` is an opaque string. OKF defines these schemes:
 
-| Scheme | Meaning | Example |
-| :---- | :---- | :---- |
-| `human:` | A person. | `human:ahormati` |
-| `team:` | A group of people. | `team:finance-fpa` |
+| Scheme     | Meaning               | Example                   |
+| :--------- | :-------------------- | :------------------------ |
+| `human:`   | A person.             | `human:ahormati`          |
+| `team:`    | A group of people.    | `team:finance-fpa`        |
 | `process:` | An automated process. | `process:finance-nightly` |
 
 Producers MAY use other schemes. Consumers MUST accept other schemes and treat them as non-human.
@@ -504,7 +504,7 @@ A `log.md` file MAY be at any level of the hierarchy. It records the history of 
 
 ## 10. Attested computations
 
-An Attested Computation concept tells what a value *means*. It also gives a sanctioned way to *compute* the value. A consumer can then confirm that the agent ran the approved computation, and did not write a different one. Provenance (§5.1) answers "Where did this claim come from?". Attestation answers "Was this number made the way that we said it must be?". OKF records the computation and the means to check it. OKF itself does not run anything.
+An Attested Computation concept tells what a value _means_. It also gives a sanctioned way to _compute_ the value. A consumer can then confirm that the agent ran the approved computation, and did not write a different one. Provenance (§5.1) answers "Where did this claim come from?". Attestation answers "Was this number made the way that we said it must be?". OKF records the computation and the means to check it. OKF itself does not run anything.
 
 ### 10.1 A computation is its own concept
 
@@ -600,7 +600,7 @@ parameters:
 
 Producers SHOULD put exactly one fenced code block in the `Computation` section.
 
-The agent MAY only supply *values* for the declared `parameters`. The agent MUST NOT write or edit the computation. The consumer binds the computation with the parameter values to make the executable artifact. The attester independently makes the same binding again, and compares it with the artifact that ran. The comparison uses the expanded, compiled artifact in the receipt (`executed_sql`, `compiled_sql`). Thus a rewritten query, a replaced computation file, or a changed dependency fails the check. A typed surface that accepts only parameters makes "Did the sanctioned computation run?" a mechanical comparison, not a judgment.
+The agent MAY only supply _values_ for the declared `parameters`. The agent MUST NOT write or edit the computation. The consumer binds the computation with the parameter values to make the executable artifact. The attester independently makes the same binding again, and compares it with the artifact that ran. The comparison uses the expanded, compiled artifact in the receipt (`executed_sql`, `compiled_sql`). Thus a rewritten query, a replaced computation file, or a changed dependency fails the check. A typed surface that accepts only parameters makes "Did the sanctioned computation run?" a mechanical comparison, not a judgment.
 
 ### 10.4 Concepts that use a computation
 
@@ -641,8 +641,8 @@ This subsection is informative, not normative. The bundle does **not** contain t
 
 `verified` (§5.2) and attestation are different. OKF uses both:
 
-- `verified` confirms that the *definition* still agrees with the policy. It applies to the document, it is slow, and the bundle records it.
-- Attestation confirms that one *run* made the value in the sanctioned way. It applies to each call, it occurs at runtime, and the bundle does not record it.
+- `verified` confirms that the _definition_ still agrees with the policy. It applies to the document, it is slow, and the bundle records it.
+- Attestation confirms that one _run_ made the value in the sanctioned way. It applies to each call, it occurs at runtime, and the bundle does not record it.
 
 A concept with a stale definition can still attest correctly. A definition that a person verified recently still needs an attestation for each run. Thus OKF needs both.
 
@@ -730,10 +730,10 @@ v0.3 makes the v0.2 text precise. It also adds three optional capabilities. Unde
 
 ### 13.1 Breaking changes
 
-| Change | Effect on v0.2 bundles | Fallback |
-| :---- | :---- | :---- |
-| A path field without a leading `/` resolves from the directory of its file (§6.2). | Bare paths that the v0.2 examples wrote from the bundle root do not resolve. | §12.1: try the bundle root. |
-| Only current verification events give the trust tier (§5.3). | Some concepts go from human-reviewed to a lower tier. | None necessary. The tier can only go down, which is the safe direction. |
+| Change                                                                             | Effect on v0.2 bundles                                                       | Fallback                                                                |
+| :--------------------------------------------------------------------------------- | :--------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
+| A path field without a leading `/` resolves from the directory of its file (§6.2). | Bare paths that the v0.2 examples wrote from the bundle root do not resolve. | §12.1: try the bundle root.                                             |
+| Only current verification events give the trust tier (§5.3).                       | Some concepts go from human-reviewed to a lower tier.                        | None necessary. The tier can only go down, which is the safe direction. |
 
 ### 13.2 Clarifications and errata
 
@@ -919,11 +919,11 @@ Gross profit by segment per the cost-allocation standard.[^cost-alloc]
 
 A consumer that reads this bundle on or after 2026-06-15 and before 2026-12-31 gets these results:
 
-| Concept | Trust tier | Fresh | Attestable |
-| :---- | :---- | :---- | :---- |
-| `metrics/income-statement` | human-reviewed | yes | no (not a computation) |
-| `computations/revenue` | human-reviewed | yes | yes |
-| `computations/profit` | machine-confirmed | no | yes, with a staleness warning |
+| Concept                    | Trust tier        | Fresh | Attestable                    |
+| :------------------------- | :---------------- | :---- | :---------------------------- |
+| `metrics/income-statement` | human-reviewed    | yes   | no (not a computation)        |
+| `computations/revenue`     | human-reviewed    | yes   | yes                           |
+| `computations/profit`      | machine-confirmed | no    | yes, with a staleness warning |
 
 ---
 
