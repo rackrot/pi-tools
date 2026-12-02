@@ -1,0 +1,15 @@
+# Changelog
+
+## 1.0.0 (2026-12-02)
+
+
+### Features
+
+* **core:** JSON Schema of the whole rackrot config, with /rackrot-config check ([04bd519](https://github.com/rackrot/pi-tools/commit/04bd5199ba08106ad1c6cd5340d698e355f0ebfa))
+* **wiki,mcp-templates:** schema-validate ingest, state files, lint and templates ([596c14b](https://github.com/rackrot/pi-tools/commit/596c14bb28226643580e558894c89ea6506620b8))
+* **wiki:** add pi-wiki, an OKF/Obsidian wiki built from session transcripts ([9cf49d2](https://github.com/rackrot/pi-tools/commit/9cf49d22703c37ff53ec88ad9c028d31b2669504))
+
+
+### Bug Fixes
+
+* **memory,wiki:** config UI saved enum choices with literal quotes ([d0ff046](https://github.com/rackrot/pi-tools/commit/d0ff046b0413a709dcf3f83e057da98cab648098))
