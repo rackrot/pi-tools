@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/rackrot/pi-tools/compare/pi-skills-v0.4.0...pi-skills-v0.5.0) (2026-12-02)
+
+
+### Features
+
+* **skills:** add replibyte skill with routing and value evals ([ad32744](https://github.com/rackrot/pi-tools/commit/ad32744787bc06e9dbd6900fe1bcd3a73e9b55b9))
+
 ## [0.4.0](https://github.com/rackrot/pi-tools/compare/pi-skills-v0.3.0...pi-skills-v0.4.0) (2026-12-01)
 
 
