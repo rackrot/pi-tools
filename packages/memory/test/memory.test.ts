@@ -33,6 +33,7 @@ import { buildInjection, injectionFor, resetInjection } from "../src/inject.ts";
 import { migrateLayout } from "../src/migrate.ts";
 import { findSecret, hashText, importance, parseNote, serializeNote } from "../src/note.ts";
 import { INDEX_END, INDEX_START } from "../src/overview.ts";
+import { runReview } from "../src/review.ts";
 import { summarizeProject } from "../src/summary.ts";
 import {
 	createMemory,
@@ -1209,4 +1210,85 @@ test("backfilling tags keeps the note's mtime and updated date", async () => {
 	assert.equal(statSync(file).mtimeMs, before);
 	assert.equal(parseNote(text).fm.updated, new Date(before).toISOString());
 	assert.deepEqual(m.index.tagCounts(), [["deploy", 1]]);
+});
+
+test("review approves a promotion, rejects a tier move, marks the file and commits once", async () => {
+	const { m, root } = await setup();
+	const rel = (name: string) => `Agent/Projects/${m.project.slug}/${name}.md`;
+	seed(m, "Mid", "Specifics of src/b.ts.", 60, { importance: 3 });
+	seed(m, "Shared", "Always run the linter first.", 60, { type: "lesson", importance: 3 });
+	const use = (name: string, session: string, project: string) =>
+		JSON.stringify({
+			ts: new Date().toISOString(),
+			path: rel(name),
+			project,
+			session,
+			kind: "read",
+		});
+	mkdirSync(join(root, "Agent", ".usage"), { recursive: true });
+	writeFileSync(
+		join(root, "Agent", ".usage", "x.jsonl"),
+		[
+			...["s1", "s2", "s3"].map((s) => use("Mid", s, "p1")),
+			use("Shared", "s1", "p1"),
+			use("Shared", "s2", "p2"),
+		].join("\n"),
+	);
+	await runConsolidate(m, [m.project.slug]);
+
+	const ui = {
+		select: async (title: string) => (title.includes("promote") ? "Approve" : "Reject"),
+		notify: () => {},
+	};
+	assert.match(await runReview(m, ui, true), /1 approved, 1 rejected/);
+
+	assert.match(readFileSync(join(project(m), "Mid.md"), "utf8"), /importance: 4/);
+	assert.ok(existsSync(join(project(m), "Shared.md")));
+	const inbox = join(project(m), "Inbox");
+	const review = readFileSync(join(inbox, readdirSync(inbox)[0]), "utf8");
+	assert.match(review, /- \[x\] \*\*promote\*\*.*"status":"done"/);
+	assert.match(review, /\*\*tier-move\*\*.*"status":"rejected"/);
+	assert.equal(
+		sh(root, "log", "-1", "--format=%s").trim(),
+		"review memory: 1 approved, 1 rejected",
+	);
+	assert.match(await runReview(m, ui, true), /no pending review items/);
+});
+
+test("a rejected delete batch is not proposed again, only new notes are", async () => {
+	const { m, root } = await setup();
+	const archive = join(root, "Agent", "archive", "Projects", m.project.slug);
+	mkdirSync(archive, { recursive: true });
+	const old = (name: string) =>
+		writeFileSync(
+			join(archive, `${name}.md`),
+			serializeNote(
+				{
+					type: "fact",
+					importance: 1,
+					archived: new Date(Date.now() - 40 * 86_400_000).toISOString(),
+				},
+				"gone soon",
+			),
+		);
+	old("Keep");
+	await runConsolidate(m, [m.project.slug], { all: true });
+	await runReview(m, { select: async () => "Reject", notify: () => {} }, true);
+	await runConsolidate(m, [m.project.slug], { all: true });
+	assert.match(
+		await runReview(m, { select: async () => "Skip", notify: () => {} }, true),
+		/no pending review items/,
+	);
+
+	old("Other");
+	await runConsolidate(m, [m.project.slug], { all: true });
+	const inbox = join(root, "Agent", "Global", "Inbox");
+	const text = readdirSync(inbox)
+		.map((f) => readFileSync(join(inbox, f), "utf8"))
+		.join("\n");
+	const pending = text.split("\n").filter((l) => l.includes('"status":"pending"'));
+	assert.equal(pending.length, 1);
+	assert.match(pending[0], /\[\[Other\]\]/);
+	assert.doesNotMatch(pending[0], /\[\[Keep\]\]/);
+	assert.ok(existsSync(join(archive, "Keep.md")));
 });

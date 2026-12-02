@@ -41,3 +41,5 @@ Three tiers: `project` notes belong to the current repo; `user` notes are the us
 ## Setup
 
 If memory tools are missing or the vault is not a git repo, tell the user to run `/memory-init`; setup is described in the package README.
+
+The user can run `/memory status`, `/memory review` (approve or reject items consolidation could not decide), `/memory prune` and `/memory consolidate`; suggest `/memory review` when notes mention pending review items, and do not try to run these yourself.

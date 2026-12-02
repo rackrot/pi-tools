@@ -97,6 +97,11 @@ export class VaultIndex {
 		}
 	}
 
+	/** Drops every row, so the next `sync` reads all files again and embeddings are recomputed. */
+	reset() {
+		this.#db.exec("DELETE FROM notes; DELETE FROM notes_fts");
+	}
+
 	/** Tag counts over notes accepted by `accept`, most used first. */
 	tagCounts(accept: (path: string) => boolean = () => true): [string, number][] {
 		const counts = new Map<string, number>();

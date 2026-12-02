@@ -1,16 +1,13 @@
 #!/usr/bin/env node
-import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { getAgentDir, ModelRegistry, ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { callModel, type ModelRef } from "@rackrot/pi-core/model-call";
 import { loadConfig } from "./config.ts";
-import { runConsolidate } from "./consolidate.ts";
+import { consolidateModels, projectSlugs, runConsolidate } from "./consolidate.ts";
 import { migrateLayout } from "./migrate.ts";
-import type { Summarize } from "./summary.ts";
 import { installTimer, removeTimer } from "./timer.ts";
 import { createMemory } from "./tools.ts";
-import { type ConfiguredConfig, projectRel } from "./vault.ts";
+import type { ConfiguredConfig } from "./vault.ts";
 
 const USAGE =
 	"usage: pi-memory consolidate [--project <slug>] [--all] [--full] [--scheduled] [--dry-run]\n       pi-memory migrate\n       pi-memory timer install|remove";
@@ -49,31 +46,14 @@ async function main(argv: string[]) {
 			console.log(await migrateLayout(m));
 			return;
 		}
-		const { model, timeoutSeconds, validate: v } = cfg.consolidate;
 		const modelRegistry = new ModelRegistry(
 			await ModelRuntime.create({
 				authPath: join(agentDir, "auth.json"),
 				modelsPath: join(agentDir, "models.json"),
 			}),
 		);
-		const caller =
-			(ref: ModelRef, timeout: number): Summarize =>
-			(system, prompt) =>
-				callModel({ modelRegistry }, ref, {
-					system,
-					prompt,
-					maxTokens: 2000,
-					timeoutSeconds: timeout,
-				}).then((r) => r.text);
-		const call = model && caller(model, timeoutSeconds);
-		const validate = v.enabled && v.model ? caller(v.model, v.timeoutSeconds) : undefined;
-		const root = join(cfg.root, projectRel(cfg, ""));
-		const projects =
-			values.project !== undefined
-				? [values.project]
-				: readdirSync(root, { withFileTypes: true })
-						.filter((e) => e.isDirectory())
-						.map((e) => e.name);
+		const { call, validate } = consolidateModels({ modelRegistry }, cfg.consolidate);
+		const projects = values.project !== undefined ? [values.project] : projectSlugs(m);
 		console.log(
 			await runConsolidate(m, projects, {
 				dryRun: values["dry-run"],

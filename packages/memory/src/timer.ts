@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,8 +21,11 @@ export function timerUnits(cfg: MemoryConfig & { root: string }) {
 	};
 }
 
+// Piped, not inherited: this also runs inside pi's terminal UI. A failure's message carries stderr.
 const ctl = (...args: string[]) =>
-	execFileSync("systemctl", ["--user", ...args], { stdio: "inherit" });
+	execFileSync("systemctl", ["--user", ...args], { stdio: ["ignore", "pipe", "pipe"] });
+
+export const timerInstalled = () => existsSync(join(dir(), `${NAME}.timer`));
 
 export function installTimer(cfg: MemoryConfig & { root: string }) {
 	const units = timerUnits(cfg);

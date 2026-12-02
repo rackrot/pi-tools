@@ -14,7 +14,9 @@ import {
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Decider } from "@rackrot/pi-core/decision";
+import { callModel, type ModelRef } from "@rackrot/pi-core/model-call";
 import { writeAtomic } from "./atomic.ts";
+import type { ConsolidateConfig } from "./config.ts";
 import { checkWrite, neighbours } from "./decide.ts";
 import { git } from "./git.ts";
 import { readSupersededBy } from "./index-db.ts";
@@ -137,11 +139,13 @@ export interface ConsolidateOptions {
 	all?: boolean;
 	/** Review every note with the model, not just those changed or used since the last run. */
 	full?: boolean;
+	/** Deterministic steps only (decay, archive, delete, usage rules): no model, and the run is not recorded as a review. */
+	prune?: boolean;
 	/** Started by the timer or a session: exits when the schedule says nothing is due. */
 	scheduled?: boolean;
 }
 
-interface Run {
+export interface Run {
 	m: Memory;
 	id: string;
 	dry: boolean;
@@ -174,7 +178,7 @@ interface Run {
 }
 
 /** Machine-readable tail of a review line, an HTML comment so Obsidian does not show it. */
-interface Item {
+export interface Item {
 	/** A model verdict, or a lifecycle item that no model judges: the validator skips those. */
 	kind:
 		| keyof typeof QUESTION
@@ -201,7 +205,7 @@ const judged = (kind: string): kind is keyof typeof QUESTION => kind in QUESTION
 const consolidateDir = (dir: string) => posix.join(dir, ".consolidate");
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
-function readNote(m: Memory, rel: string): N {
+export function readNote(m: Memory, rel: string): N {
 	const abs = join(m.cfg.root, rel);
 	const text = readFileSync(abs, "utf8");
 	const { fm, body } = parseNote(text);
@@ -220,7 +224,7 @@ const title = (rel: string) => posix.basename(rel, ".md");
 const card = (n: N) => ({ title: title(n.rel), type: n.type, body: n.body.slice(0, CARD_CHARS) });
 
 /** Notes the job looks at: not the Overview, not review files, nothing in dot-folders. */
-function projectNotes(m: Memory, dir: string): N[] {
+export function projectNotes(m: Memory, dir: string): N[] {
 	return walkMarkdown(m.cfg.root, dir)
 		.filter(
 			(p) =>
@@ -299,6 +303,72 @@ async function step(run: Run, name: string, fn: () => Promise<void> | void) {
 			error: (e as Error).message,
 		});
 	}
+}
+
+/** A run for one scope, the context every step and the review apply paths work in. */
+export function makeRun(
+	m: Memory,
+	slug: string,
+	tier: Tier,
+	o: ConsolidateOptions & { id?: string; total?: Record<string, number> } = {},
+): Run {
+	return {
+		m,
+		id: o.id ?? randomUUID(),
+		dry: !!o.dryRun,
+		now: Date.now(),
+		call: o.call,
+		validate: o.validate,
+		decider: o.prune ? undefined : m.decider,
+		slug,
+		dir: tierDir(m.cfg, tier, slug),
+		tier,
+		counts: {},
+		total: o.total ?? {},
+		lines: [],
+		review: [],
+		queued: new Set(),
+		capped: false,
+		changes: 0,
+		logged: new Set(),
+		asked: 0,
+		validated: {},
+	};
+}
+
+/** Slug (project) or tier of a scope folder such as `Agent/Projects/x`, `Agent/User`. */
+export function scopeOf(m: Memory, dir: string): { slug: string; tier: Tier } {
+	for (const tier of ["user", "global"] as const)
+		if (dir === tierDir(m.cfg, tier, "")) return { slug: tier, tier };
+	return { slug: posix.basename(dir), tier: "project" };
+}
+
+/** Every scope folder: each project, then Global, then User. */
+export function scopeDirs(m: Memory): string[] {
+	const root = join(m.cfg.root, projectRel(m.cfg, ""));
+	const projects = existsSync(root)
+		? readdirSync(root, { withFileTypes: true })
+				.filter((e) => e.isDirectory())
+				.map((e) => e.name)
+		: [];
+	return [
+		...projects.map((slug) => projectRel(m.cfg, slug)),
+		tierDir(m.cfg, "global", ""),
+		tierDir(m.cfg, "user", ""),
+	];
+}
+
+/** The consolidate and validate model callers; `host` is a pi context in a session or `{ modelRegistry }` in the CLI. */
+export function consolidateModels(host: Parameters<typeof callModel>[0], cfg: ConsolidateConfig) {
+	const caller =
+		(ref: ModelRef, timeoutSeconds: number): Summarize =>
+		(system, prompt) =>
+			callModel(host, ref, { system, prompt, maxTokens: 2000, timeoutSeconds }).then((r) => r.text);
+	const { model, timeoutSeconds, validate: v } = cfg;
+	return {
+		call: model && caller(model, timeoutSeconds),
+		validate: v.enabled && v.model ? caller(v.model, v.timeoutSeconds) : undefined,
+	};
 }
 
 /** Why a verdict's notes must not be changed automatically, if they must not. */
@@ -400,7 +470,7 @@ async function merge(run: Run, a: N, b: N): Promise<string> {
 }
 
 /** Performs what a verdict asks for; the first pass and the validator both go through here. */
-function applyVerdict(run: Run, v: Verdict, n: N, other: N | undefined, reason: string) {
+export function applyVerdict(run: Run, v: Verdict, n: N, other: N | undefined, reason: string) {
 	const { m } = run;
 	if (v.kind === "duplicate" && other)
 		return act(run, "merge", [n, other], reason, () => merge(run, n, other));
@@ -647,7 +717,7 @@ async function usageRules(run: Run, dir: string) {
 /** Applies an approved `promote` item if the note is unchanged. */
 export function applyPromote(
 	m: Memory,
-	item: { notes: string[]; before: string[]; to?: string | number },
+	item: { notes: string[]; before: string[]; to?: string | number | string[] },
 ) {
 	const [rel] = item.notes;
 	const { abs } = resolveInVault(m.cfg, rel, true);
@@ -662,7 +732,8 @@ export function applyPromote(
  */
 export function applyTierMove(
 	m: Memory,
-	item: { notes: string[]; before: string[]; to?: string | number },
+	item: { notes: string[]; before: string[]; to?: string | number | string[] },
+	opts: { raise?: boolean } = {},
 ): string {
 	const [rel] = item.notes;
 	const from = resolveInVault(m.cfg, rel, true);
@@ -676,7 +747,8 @@ export function applyTierMove(
 	const stored = importance(parseNote(text).fm);
 	mkdirSync(dirname(to.abs), { recursive: true });
 	renameSync(from.abs, to.abs);
-	if (shared && stored < 4) writeAtomic(to.abs, setField(text, "importance", 4));
+	if (shared && opts.raise !== false && stored < 4)
+		writeAtomic(to.abs, setField(text, "importance", 4));
 	m.index.remove(from.rel);
 	m.index.indexFile(to.rel);
 	m.hashes.delete(from.rel);
@@ -1047,11 +1119,21 @@ async function deleteArchived(run: Run) {
 	const { m } = run;
 	const { lifecycle } = m.cfg.consolidate;
 	if (!lifecycle.delete) return;
+	// A rejected batch means "keep these": the same notes (path and content) are not proposed again.
+	const kept = new Set(
+		pendingItems(m, run.dir, "rejected")
+			.filter((p) => p.item.kind === "delete-batch")
+			.flatMap((p) => p.item.notes.map((rel, i) => `${rel}|${p.item.before[i]}`)),
+	);
 	const due = walkMarkdown(m.cfg.root, archiveRel(m.cfg))
 		.map((p) => readNote(m, p))
 		.filter((n) => {
 			const days = lifecycle.deleteAfterDays[importance(n.fm)];
-			return days !== undefined && run.now - archivedAt(n.fm, n.mtime) > days * DAY;
+			return (
+				days !== undefined &&
+				run.now - archivedAt(n.fm, n.mtime) > days * DAY &&
+				!kept.has(`${n.rel}|${n.hash}`)
+			);
 		});
 	if (!due.length) return;
 	if (!readVaultState(m).deleteConfirmed) {
@@ -1233,19 +1315,20 @@ const CHANGE: Record<keyof typeof QUESTION, string> = {
 const oneLine = (s: string) => s.replace(/\s+/g, " ").replace(/-->/g, "->").trim().slice(0, 300);
 
 /** Records an outcome on the item's review line: ticks done items and appends the validator's reason. */
-function setStatus(
+export function setStatus(
 	run: Run,
 	rel: string,
 	line: string,
 	item: Item,
 	status: Item["status"],
 	reason: string,
+	by = "validator",
 ) {
 	const { m } = run;
 	const abs = join(m.cfg.root, rel);
 	const old = readFileSync(abs, "utf8");
-	const text = line.slice(0, line.search(MARK)).replace(/ \(validator: .*\) $/, "");
-	const next = `${status === "done" ? text.replace("- [ ]", "- [x]") : text} (validator: ${oneLine(reason)}) <!-- consolidate: ${JSON.stringify({ ...item, status })} -->`;
+	const text = line.slice(0, line.search(MARK)).replace(/ \((?:validator|review): .*\) $/, "");
+	const next = `${status === "done" ? text.replace("- [ ]", "- [x]") : text} (${by}: ${oneLine(reason)}) <!-- consolidate: ${JSON.stringify({ ...item, status })} -->`;
 	writeAtomic(
 		abs,
 		old.replace(line, () => next),
@@ -1319,8 +1402,12 @@ async function validateItem(
 	}
 }
 
-/** Pending review items in a scope's `Inbox/Consolidation *.md` files, with the file and line they sit on. */
-function pendingItems(m: Memory, dir: string): { rel: string; line: string; item: Item }[] {
+/** Review items of one status (default pending) in a scope's `Inbox/Consolidation *.md` files, with the file and line they sit on. */
+export function pendingItems(
+	m: Memory,
+	dir: string,
+	status: Item["status"] = "pending",
+): { rel: string; line: string; item: Item }[] {
 	const inbox = join(m.cfg.root, dir, "Inbox");
 	const files = existsSync(inbox)
 		? readdirSync(inbox).filter((f) => /^Consolidation .*\.md$/.test(f))
@@ -1332,7 +1419,7 @@ function pendingItems(m: Memory, dir: string): { rel: string; line: string; item
 			const j = MARK.exec(line)?.[1];
 			try {
 				const item = j ? (JSON.parse(j) as Item) : undefined;
-				if (item?.status === "pending" && Array.isArray(item.notes) && Array.isArray(item.before))
+				if (item?.status === status && Array.isArray(item.notes) && Array.isArray(item.before))
 					out.push({ rel, line, item });
 			} catch {}
 		}
@@ -1495,7 +1582,7 @@ export function acquireLease(m: Memory, holder: string): boolean {
 	return false;
 }
 
-function touchLease(m: Memory) {
+export function touchLease(m: Memory) {
 	if (holding) writeAtomic(leasePath(m), leaseBody(holding));
 }
 
@@ -1542,28 +1629,7 @@ export async function runConsolidate(
 				: []),
 		];
 		const lines: string[] = [];
-		const newRun = (slug: string, tier: Tier): Run => ({
-			m,
-			id,
-			dry: !!opts.dryRun,
-			now: Date.now(),
-			call: opts.call,
-			validate: opts.validate,
-			decider: m.decider,
-			slug,
-			dir: tierDir(m.cfg, tier, slug),
-			tier,
-			counts: {},
-			total,
-			lines: [],
-			review: [],
-			queued: new Set(),
-			capped: false,
-			changes: 0,
-			logged: new Set(),
-			asked: 0,
-			validated: {},
-		});
+		const newRun = (slug: string, tier: Tier) => makeRun(m, slug, tier, { ...opts, id, total });
 		let renames: Map<string, string> | undefined;
 		if (opts.all && full && opts.call) {
 			const pre = newRun("tags", "global");
@@ -1598,7 +1664,7 @@ export async function runConsolidate(
 				.map(([k, v]) => `${v} ${k}`)
 				.join(", ") || "no changes";
 		if (opts.dryRun) return `dry run: ${counts} would be applied (see the change log)`;
-		if (opts.all) {
+		if (opts.all && !opts.prune) {
 			const stamp = new Date(now).toISOString();
 			writeVaultState(m, { lastRun: stamp, ...(full && { lastFull: stamp }) }, "consolidate");
 		}
@@ -1638,3 +1704,9 @@ export function spawnConsolidate(cwd: string) {
 		.on("error", () => {})
 		.unref();
 }
+
+/** Slugs of every project folder in the vault. */
+export const projectSlugs = (m: Memory) =>
+	scopeDirs(m)
+		.filter((d) => scopeOf(m, d).tier === "project")
+		.map((d) => posix.basename(d));
