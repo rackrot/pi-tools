@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/rackrot/pi-tools/compare/pi-skill-index-v0.4.0...pi-skill-index-v0.5.0) (2026-12-02)
+
+
+### Features
+
+* **core,memory,skill-index:** share embedding, reranker and decision config in pi-core ([b704b4d](https://github.com/rackrot/pi-tools/commit/b704b4d0736cdff24d3c698fdde68ca169136d04))
+* **core:** JSON Schema of the whole rackrot config, with /rackrot-config check ([04bd519](https://github.com/rackrot/pi-tools/commit/04bd5199ba08106ad1c6cd5340d698e355f0ebfa))
+
 ## [0.4.0](https://github.com/rackrot/pi-tools/compare/pi-skill-index-v0.3.4...pi-skill-index-v0.4.0) (2026-12-01)
 
 
