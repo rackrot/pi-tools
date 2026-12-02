@@ -16,11 +16,12 @@ import { writeAtomic } from "./atomic.ts";
 import { checkWrite, neighbours } from "./decide.ts";
 import { git } from "./git.ts";
 import { readSupersededBy } from "./index-db.ts";
-import { lastUsed } from "./lifecycle.ts";
+import { effectiveImportance, lastUsed } from "./lifecycle.ts";
 import {
 	type Frontmatter,
 	findSecret,
 	hashText,
+	importance,
 	type NoteType,
 	normalizeTags,
 	parseNote,
@@ -38,7 +39,8 @@ import {
 	noteTarget,
 	type WriteParams,
 } from "./tools.ts";
-import { agentRel, type Tier, tierDir, walkMarkdown } from "./vault.ts";
+import { compactUses } from "./usage.ts";
+import { agentRel, archiveRel, type Tier, tierDir, walkMarkdown } from "./vault.ts";
 
 const DAY = 86_400_000;
 const LEASE_TTL_MS = 10 * 60_000;
@@ -69,6 +71,7 @@ type Action =
 	| "archive"
 	| "merge"
 	| "prune-log"
+	| "delete"
 	| "fix-link"
 	| "skip"
 	| "queue-review"
@@ -154,7 +157,8 @@ interface Run {
 
 /** Machine-readable tail of a review line, an HTML comment so Obsidian does not show it. */
 interface Item {
-	kind: keyof typeof QUESTION;
+	/** A model verdict, or a lifecycle item that no model judges: the validator skips those. */
+	kind: keyof typeof QUESTION | "archive-important" | "delete-batch";
 	p: number;
 	/** The note and, for outdated and duplicate verdicts, the other one. */
 	notes: string[];
@@ -164,6 +168,8 @@ interface Item {
 	status: "pending" | "done" | "rejected" | "expired";
 }
 const MARK = /\s<!-- consolidate: (\{.*\}) -->$/;
+type Judged = Item & { kind: keyof typeof QUESTION };
+const judged = (kind: string): kind is keyof typeof QUESTION => kind in QUESTION;
 
 const consolidateDir = (dir: string) => posix.join(dir, ".consolidate");
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -186,10 +192,18 @@ function readNote(m: Memory, rel: string): N {
 const title = (rel: string) => posix.basename(rel, ".md");
 const card = (n: N) => ({ title: title(n.rel), type: n.type, body: n.body.slice(0, CARD_CHARS) });
 
-/** Project notes the job looks at: not the Overview, not review files, not Log digests. */
+/** Notes the job looks at: not the Overview, not review files, nothing in dot-folders. */
 function projectNotes(m: Memory, dir: string): N[] {
 	return walkMarkdown(m.cfg.root, dir)
-		.filter((p) => p !== `${dir}/Overview.md` && !p.startsWith(`${dir}/Inbox/`))
+		.filter(
+			(p) =>
+				p !== `${dir}/Overview.md` &&
+				!p.startsWith(`${dir}/Inbox/`) &&
+				!p
+					.slice(dir.length + 1)
+					.split("/")
+					.some((s) => s.startsWith(".")),
+		)
 		.map((p) => readNote(m, p));
 }
 
@@ -267,6 +281,11 @@ const protect = (run: Run, v: Verdict, n: N, other?: N) =>
 /** Why a note must not be changed automatically, if it must not. */
 function autoBlock(run: Run, n: N): string | undefined {
 	if (run.tier !== "project") return "User and Global notes are only changed after review";
+	return noteBlock(run, n);
+}
+
+/** Why this note, whatever its tier, must not be changed automatically. */
+function noteBlock(run: Run, n: N): string | undefined {
 	if (PROTECTED_TYPES.has(n.type)) return `${n.type} notes are never changed automatically`;
 	if (!AGENT_SOURCES.has(String(n.fm.source))) return `${n.rel} was not written by the agent`;
 	if (run.now - n.mtime < DAY) return `${n.rel} was modified in the last 24h`;
@@ -401,6 +420,125 @@ async function deterministic(run: Run, dir: string) {
 				() => archiveNote(m, n.rel).dest,
 			);
 	}
+	await decay(run, dir);
+}
+
+/** Lists a lifecycle change for review; reviewing it is a human (or `/memory review`) decision, never a model's. */
+function queueLifecycle(run: Run, item: Item, line: string, reason: string) {
+	const key = `${item.kind}|${item.notes.join("|")}`;
+	if (
+		run.queued.has(key) ||
+		pendingItems(run.m, run.dir).some(
+			(p) => p.item.kind === item.kind && p.item.notes.join("|") === item.notes.join("|"),
+		)
+	)
+		return;
+	run.queued.add(key);
+	log(run, { action: "queue-review", notes: item.notes, reason, applied: false });
+	run.review.push(
+		`- [ ] **${item.kind}** ${line}: ${reason} <!-- consolidate: ${JSON.stringify(item)} -->`,
+	);
+}
+
+/** Step 1b: archive notes whose effective importance fell below 1. Important, User, protected or capped ones are listed instead. */
+async function decay(run: Run, dir: string) {
+	const { m } = run;
+	const c = m.cfg.consolidate;
+	const used = lastUsed(m);
+	for (const n of projectNotes(m, dir)) {
+		if (!existsSync(n.abs)) continue;
+		const score = effectiveImportance(n.fm, used.get(n.rel), n.mtime, run.now, c);
+		if (score >= 1) continue;
+		const reason = `effective importance ${score} (stored ${importance(n.fm)}), unused for a long time`;
+		const blocked =
+			(run.tier === "user" ? "User notes are only changed after review" : undefined) ??
+			(importance(n.fm) >= 4 ? "important notes (4) are only archived after review" : undefined) ??
+			noteBlock(run, n) ??
+			(c.maxChanges !== undefined && run.changes >= c.maxChanges
+				? `maxChanges (${c.maxChanges}) reached`
+				: undefined);
+		if (blocked) {
+			if (blocked.startsWith("maxChanges")) run.capped = true;
+			queueLifecycle(
+				run,
+				{ kind: "archive-important", p: 1, notes: [n.rel], before: [n.hash], status: "pending" },
+				`[[${title(n.rel)}]]`,
+				`archive? ${reason} [not applied: ${blocked}]`,
+			);
+		} else if (await act(run, "archive", [n], reason, () => archiveNote(m, n.rel).dest))
+			run.changes++;
+	}
+}
+
+/** When the note was archived: its `archived` date, else (older archives) its file mtime. */
+function archivedAt(fm: Frontmatter, mtime: number) {
+	const t = Date.parse(String(fm.archived));
+	return Number.isNaN(t) ? mtime : t;
+}
+
+/** Deletes one archived note; git history keeps it. */
+function removeArchived(m: Memory, rel: string) {
+	rmSync(join(m.cfg.root, rel));
+	m.index.remove(rel);
+	m.sync.mark(rel, "consolidate");
+}
+
+/**
+ * Deletes archived notes older than `lifecycle.deleteAfterDays` for their stored importance. Until a
+ * human confirms the first batch (`deleteConfirmed` in the vault state) nothing is deleted: one
+ * `delete-batch` review item lists everything that would be.
+ */
+async function deleteArchived(run: Run) {
+	const { m } = run;
+	const { lifecycle } = m.cfg.consolidate;
+	if (!lifecycle.delete) return;
+	const due = walkMarkdown(m.cfg.root, archiveRel(m.cfg))
+		.map((p) => readNote(m, p))
+		.filter((n) => {
+			const days = lifecycle.deleteAfterDays[importance(n.fm)];
+			return days !== undefined && run.now - archivedAt(n.fm, n.mtime) > days * DAY;
+		});
+	if (!due.length) return;
+	if (!readVaultState(m).deleteConfirmed) {
+		queueLifecycle(
+			run,
+			{
+				kind: "delete-batch",
+				p: 1,
+				notes: due.map((n) => n.rel),
+				before: due.map((n) => n.hash),
+				status: "pending",
+			},
+			`${due.length} archived note(s) to delete: ${due.map((n) => `[[${title(n.rel)}]]`).join(", ")}`,
+			"approving deletes them and later deletions run automatically (git history keeps the files)",
+		);
+		return;
+	}
+	for (const n of due)
+		await act(run, "delete", [n], "archived longer than its importance allows", () => {
+			removeArchived(m, n.rel);
+			return undefined;
+		});
+}
+
+/**
+ * Applies an approved `delete-batch` item: confirms deletion for good and deletes the listed notes
+ * that are still in the archive and unchanged. The review line is for the caller to tick.
+ */
+export function approveDeleteBatch(
+	m: Memory,
+	item: { notes: string[]; before: string[] },
+): string[] {
+	writeVaultState(m, { deleteConfirmed: true }, "consolidate");
+	const gone: string[] = [];
+	item.notes.forEach((rel, i) => {
+		const abs = join(m.cfg.root, rel);
+		if (!rel.startsWith(`${archiveRel(m.cfg)}/`) || rel.includes("..") || !existsSync(abs)) return;
+		if (hashText(readFileSync(abs, "utf8")) !== item.before[i]) return;
+		removeArchived(m, rel);
+		gone.push(rel);
+	});
+	return gone;
 }
 
 /** Step 2: ask the decider about each note and its neighbours, most recently changed first. */
@@ -531,7 +669,7 @@ const VALIDATE_SYSTEM = [
 	"Answer act only when the change is clearly correct and loses no information. Answer reject when it is wrong. Answer unsure when you cannot tell.",
 ].join("\n");
 
-const CHANGE: Record<Item["kind"], string> = {
+const CHANGE: Record<keyof typeof QUESTION, string> = {
 	outdated: "mark the first note as superseded by the second",
 	duplicate: "merge the two notes into one and archive both originals",
 	stale: "archive the note, which is stale",
@@ -563,7 +701,13 @@ function setStatus(
 }
 
 /** Validates one pending review item. Every error leaves it pending. */
-async function validateItem(run: Run, rel: string, line: string, item: Item, validator: Summarize) {
+async function validateItem(
+	run: Run,
+	rel: string,
+	line: string,
+	item: Judged,
+	validator: Summarize,
+) {
 	const { m } = run;
 	const c = m.cfg.consolidate;
 	const e: Entry = { action: "validate", notes: item.notes, before: item.before, applied: false };
@@ -620,34 +764,41 @@ async function validateItem(run: Run, rel: string, line: string, item: Item, val
 	}
 }
 
-/** Step 4: a separate model re-checks every pending verdict in the project's review files, this run's and earlier ones. */
-async function validate(run: Run, dir: string, validator: Summarize) {
-	const { m } = run;
+/** Pending review items in a scope's `Inbox/Consolidation *.md` files, with the file and line they sit on. */
+function pendingItems(m: Memory, dir: string): { rel: string; line: string; item: Item }[] {
 	const inbox = join(m.cfg.root, dir, "Inbox");
 	const files = existsSync(inbox)
 		? readdirSync(inbox).filter((f) => /^Consolidation .*\.md$/.test(f))
 		: [];
+	const out: { rel: string; line: string; item: Item }[] = [];
 	for (const f of files.sort()) {
 		const rel = posix.join(dir, "Inbox", f);
 		for (const line of readFileSync(join(m.cfg.root, rel), "utf8").split("\n")) {
 			const j = MARK.exec(line)?.[1];
-			let item: Item | undefined;
 			try {
-				item = j ? JSON.parse(j) : undefined;
+				const item = j ? (JSON.parse(j) as Item) : undefined;
+				if (item?.status === "pending" && Array.isArray(item.notes) && Array.isArray(item.before))
+					out.push({ rel, line, item });
 			} catch {}
-			if (
-				item?.status !== "pending" ||
-				!(item.kind in QUESTION) ||
-				!Array.isArray(item.notes) ||
-				!Array.isArray(item.before) ||
-				!item.notes.every(
-					(p) => typeof p === "string" && p.startsWith(`${dir}/`) && !p.includes(".."),
-				)
-			)
-				continue;
-			touchLease(m);
-			await validateItem(run, rel, line, item, validator);
 		}
+	}
+	return out;
+}
+
+/** Step 4: a separate model re-checks every pending verdict in the project's review files, this run's and earlier ones. */
+async function validate(run: Run, dir: string, validator: Summarize) {
+	const { m } = run;
+	for (const { rel, line, item } of pendingItems(m, dir)) {
+		// Lifecycle items (archive-important, delete-batch) are a human's call, not a model's.
+		if (
+			!judged(item.kind) ||
+			!item.notes.every(
+				(p) => typeof p === "string" && p.startsWith(`${dir}/`) && !p.includes(".."),
+			)
+		)
+			continue;
+		touchLease(m);
+		await validateItem(run, rel, line, item as Judged, validator);
 	}
 }
 
@@ -829,29 +980,30 @@ export async function runConsolidate(
 				: []),
 		];
 		const lines: string[] = [];
+		const newRun = (slug: string, tier: Tier): Run => ({
+			m,
+			id,
+			dry: !!opts.dryRun,
+			now: Date.now(),
+			call: opts.call,
+			validate: opts.validate,
+			decider: m.decider,
+			slug,
+			dir: tierDir(m.cfg, tier, slug),
+			tier,
+			counts: {},
+			total,
+			lines: [],
+			review: [],
+			queued: new Set(),
+			capped: false,
+			changes: 0,
+			logged: new Set(),
+			asked: 0,
+			validated: {},
+		});
 		for (const { slug, tier } of scopes) {
-			const run: Run = {
-				m,
-				id,
-				dry: !!opts.dryRun,
-				now: Date.now(),
-				call: opts.call,
-				validate: opts.validate,
-				decider: m.decider,
-				slug,
-				dir: tierDir(m.cfg, tier, slug),
-				tier,
-				counts: {},
-				total,
-				lines: [],
-				review: [],
-				queued: new Set(),
-				capped: false,
-				changes: 0,
-				logged: new Set(),
-				asked: 0,
-				validated: {},
-			};
+			const run = newRun(slug, tier);
 			try {
 				await consolidateScope(run, base, since);
 			} catch (e) {
@@ -864,6 +1016,15 @@ export async function runConsolidate(
 			}
 			lines.push(...run.lines.map((l) => `- ${l}`));
 		}
+		if (opts.all) {
+			// The archive is vault-wide: its deletions are logged and reviewed under Global/.
+			const run = newRun("archive", "global");
+			await step(run, "delete archived", () => deleteArchived(run));
+			await step(run, "review file", () => writeReview(run, run.dir));
+			for (const [k, v] of Object.entries(run.counts)) total[k] = (total[k] ?? 0) + v;
+			lines.push(...run.lines.map((l) => `- ${l}`));
+		}
+		if (!opts.dryRun) compactUses(m, 180);
 		const counts =
 			Object.entries(total)
 				.map(([k, v]) => `${v} ${k}`)

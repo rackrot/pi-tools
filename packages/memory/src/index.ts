@@ -186,6 +186,13 @@ export default function (pi: ExtensionAPI) {
 				values: ['"manual"', '"weekly"', '"monthly"'],
 			},
 			{
+				path: ["memory", "consolidate", "lifecycle", "delete"],
+				label: "Delete archived notes",
+				description:
+					"Delete archived notes after their importance's number of days (default true; the first batch always needs your approval)",
+				kind: "boolean",
+			},
+			{
 				path: ["memory", "consolidate", "autoThreshold"],
 				label: "Consolidate auto threshold",
 				description: "Probability from which a verdict is applied, 0 to 1 (default 0.9)",

@@ -59,6 +59,12 @@ export interface ConsolidateConfig {
 	logRetentionDays: number;
 	/** Days unused to importance points lost; the largest threshold reached applies. */
 	decay: Record<number, number>;
+	lifecycle: {
+		/** Delete archived notes after `deleteAfterDays`; the first batch needs a human's approval. */
+		delete: boolean;
+		/** Days in the archive to deletion, by stored importance; importances not listed are never deleted. */
+		deleteAfterDays: Record<number, number>;
+	};
 	timeoutSeconds: number;
 	/** Second pass over the review inbox by a separate model. */
 	validate: ValidateConfig;
@@ -151,14 +157,15 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 	const val = <T>(f: (j: Json) => T | undefined) => vals.map(f).reduce((a, b) => b ?? a);
 	const posInt = (v: unknown) =>
 		Number.isInteger(v) && (v as number) > 0 ? (v as number) : undefined;
-	const decay = con((j) => {
-		const entries = Object.entries(obj(j.decay)).filter(
-			([d, pts]) => posInt(Number(d)) && posInt(pts),
-		);
+	const dayMap = (raw: unknown) => {
+		const entries = Object.entries(obj(raw)).filter(([d, n]) => posInt(Number(d)) && posInt(n));
 		return entries.length
-			? Object.fromEntries(entries.map(([d, pts]) => [d, pts as number]))
+			? Object.fromEntries(entries.map(([d, n]) => [d, n as number]))
 			: undefined;
-	});
+	};
+	const decay = con((j) => dayMap(j.decay));
+	const lives = cons.map((j) => obj(j.lifecycle));
+	const life = <T>(f: (j: Json) => T | undefined) => lives.map(f).reduce((a, b) => b ?? a);
 	const autoThreshold = con((j) => unit(j.autoThreshold)) ?? 0.9;
 	return {
 		root: root && resolve(root.replace(/^~(?=$|[\\/])/, homedir())),
@@ -206,6 +213,10 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 			logDays: con((j) => posInt(j.logDays)) ?? 90,
 			logRetentionDays: con((j) => posInt(j.logRetentionDays)) ?? 15,
 			decay: decay ?? { 7: 1, 30: 2, 90: 3, 180: 4 },
+			lifecycle: {
+				delete: life((j) => (typeof j.delete === "boolean" ? j.delete : undefined)) ?? true,
+				deleteAfterDays: life((j) => dayMap(j.deleteAfterDays)) ?? { 1: 30, 2: 90, 3: 180 },
+			},
 			timeoutSeconds: con((j) => posInt(j.timeoutSeconds)) ?? 120,
 			validate: {
 				enabled: val((j) => (typeof j.enabled === "boolean" ? j.enabled : undefined)) ?? false,

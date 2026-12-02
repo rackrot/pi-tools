@@ -16,7 +16,13 @@ import type { Decider } from "@rackrot/pi-core/decision";
 import { writeAtomic } from "../src/atomic.ts";
 import { captureNotes } from "../src/capture.ts";
 import { loadConfig } from "../src/config.ts";
-import { consolidateDue, isFullRun, runConsolidate, writeVaultState } from "../src/consolidate.ts";
+import {
+	approveDeleteBatch,
+	consolidateDue,
+	isFullRun,
+	runConsolidate,
+	writeVaultState,
+} from "../src/consolidate.ts";
 import { checkWrite, filterRelevant } from "../src/decide.ts";
 import { digestSession } from "../src/digest.ts";
 import { GitSync } from "../src/git.ts";
@@ -1058,4 +1064,59 @@ test("an incremental run asks the model only about changed or used notes and the
 		readFileSync(join(user, "Inbox", review), "utf8"),
 		/\[\[Pref A\]\].*only changed after review/,
 	);
+});
+
+test("decay archives unused low-importance notes; high importance and recent use keep them", async () => {
+	const { m, root } = await setup();
+	const day = 86_400_000;
+	seed(m, "Fast", "Specifics of src/a.ts line 4.", 8, { importance: 1 });
+	seed(m, "Used", "Specifics of src/b.ts line 9.", 30, { importance: 1 });
+	seed(m, "Five", "User preference stated again and again.", 200, { importance: 5 });
+	mkdirSync(join(root, "Agent", ".usage"), { recursive: true });
+	writeFileSync(
+		join(root, "Agent", ".usage", "x.jsonl"),
+		`${JSON.stringify({ ts: new Date(Date.now() - day).toISOString(), path: `Agent/Projects/${m.project.slug}/Used.md`, project: "p", session: "s", kind: "read" })}\n`,
+	);
+	await runConsolidate(m, [m.project.slug]);
+	assert.ok(!existsSync(join(project(m), "Fast.md")));
+	assert.match(
+		readFileSync(join(root, "Agent", "archive", "Projects", m.project.slug, "Fast.md"), "utf8"),
+		/^archived: /m,
+	);
+	assert.ok(existsSync(join(project(m), "Used.md")));
+	assert.ok(existsSync(join(project(m), "Five.md")));
+});
+
+test("archived notes are deleted only after the first batch is approved", async () => {
+	const { m, root } = await setup();
+	const archive = join(root, "Agent", "archive", "Projects", m.project.slug);
+	mkdirSync(archive, { recursive: true });
+	const old = (name: string, days: number) =>
+		writeFileSync(
+			join(archive, `${name}.md`),
+			serializeNote(
+				{
+					type: "fact",
+					importance: 1,
+					archived: new Date(Date.now() - days * 86_400_000).toISOString(),
+				},
+				"gone soon",
+			),
+		);
+	old("First", 40);
+	old("Young", 5);
+	await runConsolidate(m, [m.project.slug], { all: true });
+	assert.ok(existsSync(join(archive, "First.md")));
+	const inbox = join(root, "Agent", "Global", "Inbox");
+	const review = readFileSync(join(inbox, readdirSync(inbox)[0]), "utf8");
+	assert.match(review, /\*\*delete-batch\*\* 1 archived note/);
+	const item = JSON.parse(/<!-- consolidate: (\{.*\}) -->/.exec(review)?.[1] ?? "");
+	assert.deepEqual(approveDeleteBatch(m, item).length, 1);
+	assert.ok(!existsSync(join(archive, "First.md")));
+
+	old("Second", 40);
+	await runConsolidate(m, [m.project.slug], { all: true });
+	assert.ok(!existsSync(join(archive, "Second.md")));
+	assert.ok(existsSync(join(archive, "Young.md")));
+	assert.match(sh(root, "log", "-1", "--format=%B"), /delete .*Second\.md/);
 });

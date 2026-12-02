@@ -403,6 +403,15 @@ export function archiveNote(m: Memory, path: string) {
 	if (existsSync(join(m.cfg.root, dest))) dest = dest.replace(/\.md$/, ` ${Date.now()}.md`);
 	mkdirSync(join(m.cfg.root, dirname(dest)), { recursive: true });
 	renameSync(abs, join(m.cfg.root, dest));
+	// When it was archived, for the delete-after-days rule; an older archive falls back to the file's mtime.
+	writeAtomic(
+		join(m.cfg.root, dest),
+		setField(
+			readFileSync(join(m.cfg.root, dest), "utf8"),
+			"archived",
+			JSON.stringify(new Date().toISOString()),
+		),
+	);
 	m.index.remove(rel);
 	m.index.indexFile(dest);
 	m.hashes.delete(rel);
