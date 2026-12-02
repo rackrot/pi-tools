@@ -241,3 +241,10 @@ test("queue ignores ingested sessions and duplicates", async () => {
 	enqueue(w, { id: "a", cwd: "/x", at: "t" });
 	assert.equal(JSON.parse(readFileSync(join(w.dir, ".pi-wiki/queue.json"), "utf8")).length, 1);
 });
+
+test("a corrupt state file raises instead of resetting, which would ingest every session again", () => {
+	const { w } = vault();
+	mkdirSync(join(w.dir, ".pi-wiki"), { recursive: true });
+	writeFileSync(join(w.dir, ".pi-wiki", "state.json"), '{"version":1,"processed":[]}');
+	assert.throws(() => readState(w), /state\.json/);
+});

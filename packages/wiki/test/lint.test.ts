@@ -81,6 +81,20 @@ test("each broken fixture reports its rule with the right severity", () => {
 	]);
 });
 
+test("schema violations are reported: a source without resource, a verified entry without at, a bad timestamp", () => {
+	const w = newWiki();
+	put(
+		w.dir,
+		"topics/x.md",
+		'---\ntype: topic\nsources: [{ id: a }]\nverified: { by: "human:me" }\ngenerated: { by: m, at: "2026-06-30T14:00:00" }\n---\n\nBody\n',
+	);
+	const found = lintWiki(w.dir).findings.filter((f) => f.path === "topics/x.md");
+	assert.deepEqual(
+		found.map((f) => f.rule).filter((r) => !["orphan", "unverified", "single-source"].includes(r)),
+		["source-resource", "okf-schema", "okf-schema"],
+	);
+});
+
 test("index sections and log rotation stay valid OKF", () => {
 	const w = newWiki();
 	const n = SECTION_OVER + 5;

@@ -3,8 +3,10 @@ import { join } from "node:path";
 import { writeAtomic } from "@rackrot/pi-core/atomic";
 import { findSecret, parseNote } from "@rackrot/pi-core/frontmatter";
 import { type Entry, transcriptOf } from "@rackrot/pi-memory/src/digest.ts";
+import type { TSchema } from "typebox";
 import { type ApplyResult, applyProposal } from "./apply.ts";
 import { concepts } from "./render.ts";
+import { IngestReply } from "./schemas.ts";
 import { META, metaPath, readJson, TYPE_DIRS, type Wiki } from "./wiki.ts";
 
 /** Fewer user messages than this is not worth a page (same bar as pi-memory's digests). */
@@ -35,7 +37,7 @@ export const INGEST_SYSTEM = [
 
 export interface IngestDeps {
 	/** One tool-less model call; production wiring is pi-core `callModel` with `wiki.model`. */
-	model: (system: string, prompt: string) => Promise<string>;
+	model: (system: string, prompt: string, schema?: TSchema) => Promise<string>;
 	/** Concrete `provider/model`, recorded on the pages. */
 	modelName: string;
 	/** pi-memory's agent folder under the vault, to read the session digest from. */
@@ -216,6 +218,7 @@ export async function ingestSession(
 			attempt === 0
 				? prompt
 				: `${prompt}\n\nYour previous reply was rejected and nothing was written:\n${reasons.map((r) => `- ${r}`).join("\n")}\nFix every problem and reply with the full JSON again.`,
+			IngestReply,
 		);
 		const proposal = parseJson(reply);
 		const r: ApplyResult =

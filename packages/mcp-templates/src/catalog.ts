@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Json } from "@rackrot/pi-core/json";
 import { isObject } from "@rackrot/pi-core/json";
+import { schemaErrors } from "@rackrot/pi-core/schema";
+import { Type } from "typebox";
 
 export type Source = "builtin" | "global" | "project";
 
@@ -25,9 +27,6 @@ export type LoadedTemplate = Template & { origin: Source };
 export const NAME_RE = /^[A-Za-z0-9_-]+$/;
 export const EXPOSURES = ["codemode", "deferred", "direct", "hidden"];
 
-const strings = (v: unknown): v is string[] =>
-	Array.isArray(v) && v.every((x) => typeof x === "string");
-
 /** `${NAME}` references anywhere in a JSON value. */
 export function envRefs(value: unknown): string[] {
 	return [
@@ -37,38 +36,44 @@ export function envRefs(value: unknown): string[] {
 	];
 }
 
+const Names = Type.Record(Type.String(), Type.String());
+const TemplateSchema = Type.Object(
+	{
+		id: Type.String({ pattern: NAME_RE.source, description: "letters, digits, _ or -" }),
+		description: Type.String({ minLength: 1 }),
+		tags: Type.Array(Type.String()),
+		requires: Type.Optional(Type.Array(Type.String())),
+		secrets: Type.Optional(Type.Array(Type.String())),
+		auth: Type.Optional(
+			Type.Union([Type.Literal("oauth"), Type.Literal("env"), Type.Literal("none")]),
+		),
+		defaultScope: Type.Optional(Type.Union([Type.Literal("project"), Type.Literal("global")])),
+		entry: Type.Object(
+			{
+				command: Type.Optional(Type.String()),
+				url: Type.Optional(Type.String()),
+				args: Type.Optional(Type.Array(Type.String())),
+				env: Type.Optional(Names),
+				headers: Type.Optional(Names),
+				exposure: Type.Optional(Type.Union(EXPOSURES.map((e) => Type.Literal(e)))),
+			},
+			{ additionalProperties: true },
+		),
+	},
+	{ additionalProperties: true },
+);
+
 /** Returns the problems with a raw template; empty when it is valid. */
 export function validateTemplate(raw: unknown): string[] {
 	if (!isObject(raw)) return ["not an object"];
-	const errs: string[] = [];
-	const { id, description, tags, entry, requires, secrets, auth, defaultScope } = raw;
-	if (typeof id !== "string" || !NAME_RE.test(id)) errs.push("id must be letters, digits, _ or -");
-	if (typeof description !== "string" || !description) errs.push("description is required");
-	if (!strings(tags)) errs.push("tags must be a string array");
-	if (requires !== undefined && !strings(requires)) errs.push("requires must be a string array");
-	if (secrets !== undefined && !strings(secrets)) errs.push("secrets must be a string array");
-	if (auth !== undefined && !["oauth", "env", "none"].includes(auth as string))
-		errs.push("auth must be oauth, env or none");
-	if (defaultScope !== undefined && !["project", "global"].includes(defaultScope as string))
-		errs.push("defaultScope must be project or global");
-	if (!isObject(entry)) return [...errs, "entry must be an object"];
+	const errs = schemaErrors(TemplateSchema, raw);
+	const { entry, secrets } = raw as unknown as Template;
+	if (errs.length || !entry) return errs;
 	if (Number("command" in entry) + Number("url" in entry) !== 1)
 		errs.push("entry needs exactly one of command or url");
-	if ("command" in entry && typeof entry.command !== "string")
-		errs.push("entry.command must be a string");
-	if ("url" in entry && typeof entry.url !== "string") errs.push("entry.url must be a string");
 	if (entry.type === "sse") errs.push("legacy SSE is not supported by pi");
-	if (entry.args !== undefined && !strings(entry.args))
-		errs.push("entry.args must be a string array");
-	for (const k of ["env", "headers"]) {
-		const m = entry[k];
-		if (m !== undefined && !(isObject(m) && Object.values(m).every((v) => typeof v === "string")))
-			errs.push(`entry.${k} must map names to strings`);
-	}
-	if (entry.exposure !== undefined && !EXPOSURES.includes(entry.exposure as string))
-		errs.push(`entry.exposure must be one of ${EXPOSURES.join(", ")}`);
 	if (!errs.length) {
-		const declared = (secrets as string[] | undefined) ?? [];
+		const declared = secrets ?? [];
 		const missing = envRefs(entry).filter((r) => !declared.includes(r));
 		if (missing.length) errs.push(`entry references undeclared secrets: ${missing.join(", ")}`);
 	}

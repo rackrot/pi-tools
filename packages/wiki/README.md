@@ -54,6 +54,8 @@ Shutdown only queues a session. Nothing calls a model until you ask:
 - A proposal over `maxPagesPerIngest` is saved to `.pi-wiki/review/<session>.json` instead of applied.
 - A lease (`.pi-wiki/lease.json`, 10 minute expiry) stops two drains running at once. Re-running after a crash is safe.
 
+Validation: the ingest reply is requested against a schema (`IngestReply`, sent as a `submit` tool and in the prompt), and `applyProposal` still rejects a proposal in code with reasons for the retry, now also when a page's frontmatter would not be valid OKF v0.3 (checked against the schema in pi-core; problems a page already had do not block an update). `wiki lint` reports schema violations as `okf-schema` warnings and a source without `resource` as the `source-resource` error. `.pi-wiki/state.json`, `queue.json`, `failed.json` and the lease are checked against schemas; a corrupt `state.json` raises instead of resetting, since an empty state would ingest every session again.
+
 ## CLI
 
 `pi-wiki <command>` (needs `memory.root`; `drain` also needs `wiki.model`):

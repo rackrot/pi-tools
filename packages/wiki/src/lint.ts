@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { parseNote } from "@rackrot/pi-core/frontmatter";
 import { isReservedName } from "@rackrot/pi-core/fs";
+import { normalizeOkf, okfErrors } from "@rackrot/pi-core/okf";
 import { resolveLink, stripCode } from "./links.ts";
 
 export interface Finding {
@@ -120,11 +121,14 @@ export function lintWiki(wikiRoot: string, now = new Date()): { findings: Findin
 		// Sources and footnotes.
 		const ids = new Set<string>();
 		const sources = Array.isArray(fm.sources) ? fm.sources : [];
-		for (const [i, s] of sources.entries()) {
-			if (isObj(s) && typeof s.id === "string") ids.add(s.id);
-			if (!isObj(s) || typeof s.resource !== "string" || !s.resource.trim())
-				add("error", "source-resource", rel, `sources[${i}] has no resource`);
-		}
+		for (const s of sources) if (isObj(s) && typeof s.id === "string") ids.add(s.id);
+		// OKF 4.1/5: the schema in pi-core, applied the way a consumer reads (11.2).
+		const okf = normalizeOkf(fm);
+		for (const w of okf.warnings)
+			if (w.startsWith("sources")) add("error", "source-resource", rel, w);
+			else add("warn", "okf-schema", rel, w);
+		for (const e of okfErrors(okf.fm))
+			if (!e.startsWith("/stale_after")) add("warn", "okf-schema", rel, e); // `stale` reports that one
 		const text = stripCode(body);
 		const defined = new Set([...text.matchAll(/^\[\^([^\]]+)\]:/gm)].map((m) => m[1]));
 		const missing = new Set<string>();

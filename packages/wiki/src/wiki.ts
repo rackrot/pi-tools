@@ -4,7 +4,9 @@ import { writeAtomic } from "@rackrot/pi-core/atomic";
 import { hashText } from "@rackrot/pi-core/frontmatter";
 import { inside } from "@rackrot/pi-core/fs";
 import { commitPaths, isRepoRoot } from "@rackrot/pi-core/git";
+import { readJsonFile } from "@rackrot/pi-core/schema";
 import type { WikiConfig } from "./config.ts";
+import { Queue, type QueueItem, State } from "./schemas.ts";
 
 /** The `type` of a concept and the folder its pages live in. */
 export const TYPE_DIRS = { source: "sources", topic: "topics", entity: "entities" } as const;
@@ -56,19 +58,6 @@ function nearestReal(p: string): string {
 export const META = ".pi-wiki";
 export const metaPath = (w: Wiki, file: string) => join(w.dir, META, file);
 
-export interface State {
-	version: 1;
-	/** Ingested sessions, so a session is never applied twice. */
-	processed: Record<string, { hash: string; at: string; pages: string[] }>;
-	/** An apply that started and did not finish: a retry reuses its timestamp and actions so nothing is logged twice. */
-	pending?: {
-		session: string;
-		hash: string;
-		at: string;
-		actions: Record<string, "Creation" | "Update">;
-	};
-}
-
 export const readJson = <T>(path: string, fallback: T): T => {
 	try {
 		return JSON.parse(readFileSync(path, "utf8")) as T;
@@ -77,21 +66,16 @@ export const readJson = <T>(path: string, fallback: T): T => {
 	}
 };
 
+/** A corrupt state file throws: starting from an empty one would ingest every session again. */
 export const readState = (w: Wiki): State =>
-	readJson<State>(metaPath(w, "state.json"), { version: 1, processed: {} });
+	readJsonFile(metaPath(w, "state.json"), State) ?? { version: 1, processed: {} };
 
 export function writeState(w: Wiki, s: State) {
 	mkdirSync(join(w.dir, META), { recursive: true });
 	writeAtomic(metaPath(w, "state.json"), `${JSON.stringify(s, null, "\t")}\n`);
 }
 
-export interface QueueItem {
-	id: string;
-	/** Session transcript file, for the later ingest step. */
-	file?: string;
-	cwd: string;
-	at: string;
-}
+export type { QueueItem, State };
 
 /** Adds a session to `<wiki>/.pi-wiki/queue.json` unless it is already there or ingested. */
 export function enqueue(w: Wiki, item: QueueItem) {
@@ -100,7 +84,7 @@ export function enqueue(w: Wiki, item: QueueItem) {
 	const path = metaPath(w, "queue.json");
 	for (let attempt = 0; ; attempt++) {
 		const text = existsSync(path) ? readFileSync(path, "utf8") : null;
-		const queue = text ? readJson<QueueItem[]>(path, []) : [];
+		const queue = readJsonFile(path, Queue) ?? [];
 		if (queue.some((q) => q.id === item.id)) return;
 		try {
 			writeAtomic(

@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { writeAtomic } from "@rackrot/pi-core/atomic";
 import { hashText } from "@rackrot/pi-core/frontmatter";
-import { callModel } from "@rackrot/pi-core/model-call";
+import type { callModel } from "@rackrot/pi-core/model-call";
+import { Lease, readJsonFile } from "@rackrot/pi-core/schema";
+import { textCaller } from "@rackrot/pi-core/structured";
 import type { WikiConfig } from "./config.ts";
 import {
 	buildTranscript,
@@ -11,7 +13,8 @@ import {
 	ingestSession,
 	readSession,
 } from "./ingest.ts";
-import { META, metaPath, type QueueItem, readJson, readState, type Wiki } from "./wiki.ts";
+import { Failed, Queue } from "./schemas.ts";
+import { META, metaPath, readState, type Wiki } from "./wiki.ts";
 
 export const DEFAULT_MAX_CHARS = 120_000;
 /** A lease older than this belonged to a dead drain; it is refreshed before every session. */
@@ -22,8 +25,8 @@ export interface Failure {
 	reasons: string[];
 }
 export const failedPath = (w: Wiki) => metaPath(w, "failed.json");
-export const readFailed = (w: Wiki) => readJson<Record<string, Failure>>(failedPath(w), {});
-export const readQueue = (w: Wiki) => readJson<QueueItem[]>(metaPath(w, "queue.json"), []);
+export const readFailed = (w: Wiki) => readJsonFile(failedPath(w), Failed) ?? {};
+export const readQueue = (w: Wiki) => readJsonFile(metaPath(w, "queue.json"), Queue) ?? [];
 
 function recordFailure(w: Wiki, id: string, reasons: string[], at: Date) {
 	writeAtomic(
@@ -38,7 +41,7 @@ export function dequeue(w: Wiki, id: string) {
 	for (let attempt = 0; ; attempt++) {
 		if (!existsSync(path)) return;
 		const text = readFileSync(path, "utf8");
-		const queue = readJson<QueueItem[]>(path, []);
+		const queue = readJsonFile(path, Queue) ?? [];
 		try {
 			writeAtomic(
 				path,
@@ -68,7 +71,10 @@ function acquireLease(w: Wiki, holder: string): boolean {
 			return true;
 		} catch (e) {
 			if (!(e as Error).message.startsWith("exists")) throw e;
-			const ts = readJson<{ ts?: number }>(leasePath(w), {}).ts ?? 0;
+			let ts = 0;
+			try {
+				ts = readJsonFile(leasePath(w), Lease)?.ts ?? 0;
+			} catch {}
 			if (Date.now() - ts <= LEASE_TTL_MS) return false;
 			rmSync(leasePath(w), { force: true });
 		}
@@ -77,8 +83,9 @@ function acquireLease(w: Wiki, holder: string): boolean {
 }
 
 function releaseLease(w: Wiki, holder: string) {
-	if (readJson<{ holder?: string }>(leasePath(w), {}).holder === holder)
-		rmSync(leasePath(w), { force: true });
+	try {
+		if (readJsonFile(leasePath(w), Lease)?.holder === holder) rmSync(leasePath(w), { force: true });
+	} catch {}
 }
 
 export interface DrainOptions {
@@ -176,9 +183,6 @@ export function modelDeps(cfg: WikiConfig, host: Parameters<typeof callModel>[0]
 	return {
 		modelName: ref.model,
 		agentDir: cfg.agentDir,
-		model: (system, prompt) =>
-			callModel(host, ref, { system, prompt, maxTokens: 12_000, timeoutSeconds: 300 }).then(
-				(r) => r.text,
-			),
+		model: textCaller(host, ref, { maxTokens: 12_000, timeoutSeconds: 300 }),
 	};
 }

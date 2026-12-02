@@ -3,6 +3,7 @@ import { dirname, join, posix } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { writeAtomic } from "@rackrot/pi-core/atomic";
 import { findSecret, hashText, parseNote, setField } from "@rackrot/pi-core/frontmatter";
+import { okfErrors } from "@rackrot/pi-core/okf";
 import { parse, stringify } from "yaml";
 import { resolveLink, stripCode } from "./links.ts";
 import { appendLog, link, refreshIndexes } from "./render.ts";
@@ -282,6 +283,10 @@ function plan(
 			fields.updated = day;
 		}
 		const got = parseNote(next).fm;
+		// A page keeps the problems it already had (older pages, hand edits); only new ones are rejected.
+		const prevErrors = prev ? okfErrors(prev.fm) : [];
+		for (const e of okfErrors(got))
+			if (!prevErrors.includes(e)) bad(`frontmatter is not valid OKF: ${e}`);
 		const wrong = Object.keys(fields).filter((k) => !isDeepStrictEqual(got[k], fields[k]));
 		const lost = Object.keys(prev?.fm ?? {}).filter(
 			(k) => !(k in fields) && !isDeepStrictEqual(got[k], prev?.fm[k]),
