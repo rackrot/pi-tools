@@ -114,6 +114,8 @@ test("staleness: age, major version, 0.x minor, unversioned, prerelease and an o
 	const recent = { latestVersion: "4.6.7", checkedAt: "2026-11-28T00:00:00Z" };
 	assert.match(s(recent).reasons[0], /latest 4\.6\.7 \(checked 3d ago\)/);
 	assert.equal(s({ latestVersion: "4.6.7", checkedAt: "2026-09-01T00:00:00Z" }).stale, false);
+	// Regression: lagging registry data older than what we researched is not "behind".
+	assert.equal(s({ latestVersion: "2.0.0", checkedAt: "2026-11-28T00:00:00Z" }).stale, false);
 	assert.match(
 		s({ latestVersion: "3.25.0", checkedAt: "2026-11-28T00:00:00Z" }).notes[0],
 		/newer minor\/patch/,

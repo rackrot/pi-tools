@@ -69,7 +69,7 @@ export function staleness(e: StaleInput, now: Date, asked?: string): Staleness {
 		const checked = days(e.checkedAt, now);
 		if (checked > CHECK_MAX_AGE_DAYS)
 			notes.push(`latest version unknown, last checked ${checked}d ago`);
-		else if (breaks(v, e.latestVersion))
+		else if (newer(v, e.latestVersion) && breaks(v, e.latestVersion))
 			reasons.push(`version: researched ${v}, latest ${e.latestVersion} (checked ${checked}d ago)`);
 		else if (newer(v, e.latestVersion))
 			notes.push(`newer minor/patch exists: ${e.latestVersion} (researched ${v})`);
