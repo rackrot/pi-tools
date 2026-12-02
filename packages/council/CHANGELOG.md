@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/rackrot/pi-tools/compare/pi-council-v0.3.4...pi-council-v0.4.0) (2026-12-02)
+
+
+### Features
+
+* **core:** JSON Schema of the whole rackrot config, with /rackrot-config check ([04bd519](https://github.com/rackrot/pi-tools/commit/04bd5199ba08106ad1c6cd5340d698e355f0ebfa))
+
+
+### Bug Fixes
+
+* **council:** call alias/* models, including when the session runs on one ([f6832bf](https://github.com/rackrot/pi-tools/commit/f6832bfb9b31af08c056edd2e56092895aa51f08))
+
 ## [0.3.4](https://github.com/rackrot/pi-tools/compare/pi-council-v0.3.3...pi-council-v0.3.4) (2026-12-01)
 
 

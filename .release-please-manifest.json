@@ -5,7 +5,7 @@
 	"packages/skill-index": "0.5.0",
 	"packages/skills": "0.6.0",
 	"packages/forgejo-mcp": "0.4.0",
-	"packages/council": "0.3.4",
+	"packages/council": "0.4.0",
 	"packages/gitignore": "1.0.1",
 	"packages/jj": "1.0.3",
 	"packages/memory": "2.2.0",
