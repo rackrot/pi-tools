@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/rackrot/pi-tools/compare/pi-mcp-templates-v1.2.0...pi-mcp-templates-v1.3.0) (2026-12-02)
+
+
+### Features
+
+* **wiki,mcp-templates:** schema-validate ingest, state files, lint and templates ([596c14b](https://github.com/rackrot/pi-tools/commit/596c14bb28226643580e558894c89ea6506620b8))
+
 ## [1.2.0](https://github.com/rackrot/pi-tools/compare/pi-mcp-templates-v1.1.0...pi-mcp-templates-v1.2.0) (2026-12-01)
 
 
