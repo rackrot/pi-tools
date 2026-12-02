@@ -20,7 +20,10 @@ import {
 	findSecret,
 	hashText,
 	IMPORTANCE_GUIDE,
+	LIFECYCLES,
+	type Lifecycle,
 	type NoteType,
+	normalizeExtraTags,
 	normalizeTags,
 	parseNote,
 	safeName,
@@ -234,8 +237,12 @@ export interface WriteParams {
 	source?: string;
 	/** 1-5, see IMPORTANCE_GUIDE; an update without it keeps the note's value. */
 	importance?: number;
-	/** At most three; normalised to kebab-case. An update without them keeps the note's tags. */
+	/** At most five; normalised to kebab-case. An update without them keeps the note's tags. */
 	tags?: string[];
+	/** Frontmatter `extra_tags`: free-form search keywords (synonyms, product names). BM25 reads them from the frontmatter. */
+	extra_tags?: string[];
+	/** Frontmatter `lifecycle`: metadata only; a note without it is active. */
+	lifecycle?: Lifecycle;
 	/** Frontmatter `topic`: marks a note that combines small notes carrying this tag. */
 	topic?: string;
 	/** Write to the tier's Inbox/ instead of the type's folder, for review. */
@@ -370,6 +377,12 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 		if (tags.length) fm.tags = tags;
 		else delete fm.tags;
 	}
+	if (p.extra_tags !== undefined) {
+		const extra = normalizeExtraTags(p.extra_tags, normalizeTags(fm.tags));
+		if (extra.length) fm.extra_tags = extra;
+		else delete fm.extra_tags;
+	}
+	if (p.lifecycle) fm.lifecycle = p.lifecycle;
 	const status = p.status ?? (p.type === "handoff" && !fm.status ? "open" : undefined);
 	if (status) fm.status = status;
 
@@ -499,8 +512,20 @@ export function registerTools(pi: ExtensionAPI, get: (cwd: string) => Promise<Me
 			),
 			tags: Type.Optional(
 				Type.Array(Type.String(), {
-					description: "Up to 3 short kebab-case topic tags; reuse tags already in the vault",
+					description: "Up to 5 short kebab-case topic tags; reuse tags already in the vault",
 				}),
+			),
+			extra_tags: Type.Optional(
+				Type.Array(Type.String(), {
+					description:
+						"Up to 10 extra search keywords (synonyms, library or product names, abbreviations) that are not tags; they make the note easier to find",
+				}),
+			),
+			lifecycle: Type.Optional(
+				Type.Union(
+					LIFECYCLES.map((l) => Type.Literal(l)),
+					{ description: "draft, active (default), deprecated or archived; metadata only" },
+				),
 			),
 			links: Type.Optional(Type.Array(Type.String(), { description: "Titles of related notes" })),
 			supersedes: Type.Optional(

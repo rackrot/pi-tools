@@ -32,7 +32,7 @@ Notes live in a git-backed Obsidian vault. Humans edit the same files, so treat 
 
 ## Importance and tags
 
-Optional on `memory_write`: `importance` 1-5 (omit for 3; 1 = fast-changing code specifics, 2 = short-lived task context, 3 = project decision or fact, 4 = durable convention or constraint, 5 = user preference repeated across sessions) and up to 3 kebab-case `tags` (reuse tags that already exist). Omitting them on an update keeps the old values.
+Optional on `memory_write`: `importance` 1-5 (omit for 3; 1 = fast-changing code specifics, 2 = short-lived task context, 3 = project decision or fact, 4 = durable convention or constraint, 5 = user preference repeated across sessions) up to 5 kebab-case `tags` (reuse tags that already exist; one content-type tag only if it clearly applies, then technology and domain; never pad), `extra_tags` (up to 10 synonyms or product names that help search find the note) and `lifecycle` (`draft|active|deprecated|archived`, metadata only). Omitting them on an update keeps the old values.
 
 ## Scope
 
