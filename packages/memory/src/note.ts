@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { parse, stringify } from "yaml";
+import { aliasTag } from "./tags.ts";
 
 export const TYPES = [
 	"rule",
@@ -108,21 +109,30 @@ export function importance(fm: Frontmatter): number {
 	return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 5 ? v : 3;
 }
 
-export const MAX_TAGS = 3;
+export const MAX_TAGS = 5;
+export const MAX_EXTRA_TAGS = 10;
 
-/** Kebab-case, deduplicated tags, at most MAX_TAGS; anything that is not a non-empty string is dropped. */
-export function normalizeTags(tags: unknown): string[] {
-	if (!Array.isArray(tags)) return [];
-	const out = new Set<string>();
-	for (const t of tags) {
-		const tag =
-			typeof t === "string"
-				? t
-						.toLowerCase()
-						.replace(/[^\p{L}\p{N}]+/gu, "-")
-						.replace(/^-|-$/g, "")
-				: "";
-		if (tag) out.add(tag);
-	}
-	return [...out].slice(0, MAX_TAGS);
+/** One tag in kebab-case after alias mapping (`C++` is `cpp`); empty when nothing usable is left. */
+export function normalizeTag(raw: unknown): string {
+	return typeof raw === "string"
+		? aliasTag(raw)
+				.toLowerCase()
+				.replace(/[^\p{L}\p{N}]+/gu, "-")
+				.replace(/^-|-$/g, "")
+		: "";
 }
+
+/** Normalised, deduplicated tags, at most `max`; anything that is not a non-empty string is dropped. */
+export function normalizeTags(tags: unknown, max = MAX_TAGS): string[] {
+	if (!Array.isArray(tags)) return [];
+	return [...new Set(tags.map(normalizeTag).filter(Boolean))].slice(0, max);
+}
+
+/** Free-form search keywords (synonyms, product names); not tags, so never counted, merged or capped at MAX_TAGS. */
+export const normalizeExtraTags = (extra: unknown, tags: string[] = []) =>
+	normalizeTags(extra, MAX_EXTRA_TAGS + tags.length)
+		.filter((t) => !tags.includes(t))
+		.slice(0, MAX_EXTRA_TAGS);
+
+export const LIFECYCLES = ["draft", "active", "deprecated", "archived"] as const;
+export type Lifecycle = (typeof LIFECYCLES)[number];

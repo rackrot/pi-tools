@@ -33,7 +33,14 @@ import { digestSession } from "../src/digest.ts";
 import { GitSync } from "../src/git.ts";
 import { buildInjection, injectionFor, resetInjection } from "../src/inject.ts";
 import { migrateLayout } from "../src/migrate.ts";
-import { findSecret, hashText, importance, parseNote, serializeNote } from "../src/note.ts";
+import {
+	findSecret,
+	hashText,
+	importance,
+	normalizeTags,
+	parseNote,
+	serializeNote,
+} from "../src/note.ts";
 import { INDEX_END, INDEX_START } from "../src/overview.ts";
 import { pendingReview, runReview } from "../src/review.ts";
 import { summarizeProject } from "../src/summary.ts";
@@ -179,15 +186,48 @@ test("migration without a decision model puts every loose note in Global and fla
 test("importance and tags are stored normalised, kept on update, and counted by the index", async () => {
 	const { m, root } = await setup();
 	const file = join(root, "Agent", "Global", "Deploy uses blue green.md");
-	memoryWrite(m, note({ importance: 4, tags: ["Deploy Ops", "deploy-ops", "CI", "a", "b"] }));
+	memoryWrite(
+		m,
+		note({ importance: 4, tags: ["Deploy Ops", "deploy-ops", "CI", "a", "b", "c", "d"] }),
+	);
 	const fm = parseNote(readFileSync(file, "utf8")).fm;
 	assert.equal(fm.importance, 4);
-	assert.deepEqual(fm.tags, ["deploy-ops", "ci", "a"]);
+	assert.deepEqual(fm.tags, ["deploy-ops", "ci", "a", "b", "c"]);
 	memoryRead(m, "Agent/Global/Deploy uses blue green.md");
 	memoryWrite(m, note({ body: "Changed body, same metadata." }));
-	assert.deepEqual(parseNote(readFileSync(file, "utf8")).fm.tags, ["deploy-ops", "ci", "a"]);
+	assert.deepEqual(parseNote(readFileSync(file, "utf8")).fm.tags, [
+		"deploy-ops",
+		"ci",
+		"a",
+		"b",
+		"c",
+	]);
 	assert.deepEqual(m.index.tagCounts()[0], ["a", 1]);
 	assert.equal(importance({ importance: "high" }), 3);
+});
+
+test("aliases keep c++ and c# apart, and extra_tags and lifecycle are stored, kept on update and searchable", async () => {
+	const { m, root } = await setup();
+	assert.deepEqual(normalizeTags(["C++", "C#", "Postgres", "node.js"]), [
+		"cpp",
+		"csharp",
+		"postgresql",
+		"nodejs",
+	]);
+	const file = join(root, "Agent", "Global", "Deploy uses blue green.md");
+	memoryWrite(
+		m,
+		note({ tags: ["deploy"], extra_tags: ["Zero Downtime", "deploy"], lifecycle: "deprecated" }),
+	);
+	const fm = parseNote(readFileSync(file, "utf8")).fm;
+	assert.deepEqual(fm.extra_tags, ["zero-downtime"]);
+	assert.equal(fm.lifecycle, "deprecated");
+	memoryRead(m, "Agent/Global/Deploy uses blue green.md");
+	memoryWrite(m, note({ body: "Changed body, same metadata." }));
+	assert.deepEqual(parseNote(readFileSync(file, "utf8")).fm.extra_tags, ["zero-downtime"]);
+	m.index.sync();
+	assert.equal(m.index.bm25("zero", () => true, 5).length, 1);
+	assert.deepEqual(m.index.tagCounts(), [["deploy", 1]]);
 });
 
 test("capture of a user-tier note is staged in User/Inbox even in auto mode", async () => {

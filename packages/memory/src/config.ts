@@ -9,6 +9,7 @@ import {
 	DEFAULT_RERANKER,
 	type ModelProviderConfig,
 } from "@rackrot/pi-core/retrieval";
+import { normalizeTag } from "./note.ts";
 
 export const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
@@ -104,6 +105,8 @@ export interface MemoryConfig {
 	summary: SummaryConfig;
 	capture: CaptureConfig;
 	consolidate: ConsolidateConfig;
+	/** Tags added to the built-in vocabulary the models are told to prefer. */
+	tags: { vocabulary: string[] };
 	embedding: ModelProviderConfig;
 	reranker?: ModelProviderConfig;
 	/** Optional System One checks on writes and searches. Global layer only: it names a remote endpoint that receives note text. */
@@ -274,6 +277,16 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 				maxPerRun: val((j) => posInt(j.maxPerRun)) ?? 20,
 				timeoutSeconds: val((j) => posInt(j.timeoutSeconds)) ?? 120,
 			},
+		},
+		tags: {
+			vocabulary: [
+				...new Set(
+					both.flatMap((j) => {
+						const v = obj(j.tags).vocabulary;
+						return Array.isArray(v) ? v.map(normalizeTag).filter(Boolean) : [];
+					}),
+				),
+			],
 		},
 		embedding: mergeProvider(DEFAULT_EMBEDDING, [
 			...skill.map((j) => j.embedding),
