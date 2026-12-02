@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.0.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v1.4.0...pi-memory-v2.0.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **memory:** agent notes outside Projects/ move from the Agent/ root into Agent/User/ or Agent/Global/.
+
+### Features
+
+* **memory:** /memory command and interactive review ([bbdf620](https://github.com/rackrot/pi-tools/commit/bbdf62039d6e745262911c7ebfe72493be450cc2))
+* **memory:** decay-driven archiving and deletion of archived notes ([ee896dd](https://github.com/rackrot/pi-tools/commit/ee896dd32c2a0a5b0857358f01d7a1aa8f03349f))
+* **memory:** importance and tags on notes ([4511063](https://github.com/rackrot/pi-tools/commit/45110636c7c39e9cd233b8f5caf2cdf31fadf49b))
+* **memory:** inject important user notes without pinning ([ef994fb](https://github.com/rackrot/pi-tools/commit/ef994fbcff44db86938f7d5d533d2e5e3ebb5293))
+* **memory:** migrate loose agent notes into User/ and Global/ ([2a2a119](https://github.com/rackrot/pi-tools/commit/2a2a119c47ea2c41559d636a69f5558a2494187f))
+* **memory:** promote notes by use and propose tier moves ([9c1429d](https://github.com/rackrot/pi-tools/commit/9c1429d3fcbe0a99c233dd054267b1e3e396cb0d))
+* **memory:** record note reads, search hits and cited notes ([70c6093](https://github.com/rackrot/pi-tools/commit/70c60939a175ec47ef976da4aae568ea7cb49490))
+* **memory:** scheduled consolidation across all tiers ([f636371](https://github.com/rackrot/pi-tools/commit/f6363711880458632b5977a9593a14c35f4570eb))
+* **memory:** tag notes and fold small same-tag notes into topic notes ([fe7a464](https://github.com/rackrot/pi-tools/commit/fe7a4641b35884ed34b24b2c0f657468d1b2bae9))
+* **memory:** user and global tiers in their own folders ([25c4db0](https://github.com/rackrot/pi-tools/commit/25c4db082a3331039fca51aedf12a077df38d86e))
+
+
+### Bug Fixes
+
+* **memory:** expire stale review items, skip no-op commits, keep dry runs read-only ([8e7b010](https://github.com/rackrot/pi-tools/commit/8e7b010261dd821bc50eeadced3d1445cb728be3))
+* **memory:** keep review items valid across same-run tag writes ([76d5e09](https://github.com/rackrot/pi-tools/commit/76d5e098041f1b8b71fbe49b1be9e7f272843e5b))
+* **memory:** shorten overlong summary and digest output instead of rejecting it ([c77439d](https://github.com/rackrot/pi-tools/commit/c77439d8e54634fa6dd5da57571d2dcd7ddb45ad))
+
 ## [1.4.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v1.3.0...pi-memory-v1.4.0) (2026-12-01)
 
 

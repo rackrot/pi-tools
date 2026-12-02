@@ -8,6 +8,6 @@
 	"packages/council": "0.3.4",
 	"packages/gitignore": "1.0.1",
 	"packages/jj": "1.0.3",
-	"packages/memory": "1.4.0",
+	"packages/memory": "2.0.0",
 	"packages/mcp-templates": "1.2.0"
 }
