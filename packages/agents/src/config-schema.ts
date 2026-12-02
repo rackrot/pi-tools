@@ -5,6 +5,7 @@ import {
 	DEFAULT_DENIED,
 	LEVELS,
 	SETTINGS_KEY as ORCHESTRATION_KEY,
+	WORKFLOW_MODES,
 } from "./orchestration/config.ts";
 
 export const agentsSchema: Fragment = {
@@ -53,6 +54,16 @@ export const agentsSchema: Fragment = {
 					description:
 						"Tools denied to the main session at `strict`. A later layer replaces the list; the delegation tools are never denied.",
 				}),
+			),
+			workflows: Type.Optional(
+				Type.Union(
+					WORKFLOW_MODES.map((m) => Type.Literal(m)),
+					{
+						default: "suggest",
+						description:
+							"Lists the available workflows in the system prompt. `suggest`: offer a fitting workflow and run it once the user agrees. `auto`: the user has opted in, so run a fitting workflow without asking. `off`: no list. Independent of `level`.",
+					},
+				),
 			),
 		},
 		"Orchestrator mode for the main session.",

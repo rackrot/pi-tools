@@ -5,7 +5,16 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { configPath } from "@rackrot/pi-core/config";
 import { type ConfigRow, openConfigScreen } from "@rackrot/pi-core/config-ui";
-import { LEVELS, type Level, load, PROTECTED_TOOLS, type Scope, save } from "./config.ts";
+import {
+	LEVELS,
+	type Level,
+	load,
+	PROTECTED_TOOLS,
+	type Scope,
+	save,
+	WORKFLOW_MODES,
+	type WorkflowMode,
+} from "./config.ts";
 
 const LEVEL_HELP: Record<Level, string> = {
 	off: "no orchestration guidance",
@@ -36,6 +45,14 @@ export async function openSettings(ctx: ExtensionCommandContext, pi: ExtensionAP
 				currentValue: cfg.level,
 				values: [...LEVELS],
 			},
+			{
+				id: "workflows",
+				group: "Workflows",
+				label: "workflows",
+				description: `off: not listed; suggest: offer a fitting workflow and ask; auto: run it without asking. Saving writes ${scope} settings.`,
+				currentValue: cfg.workflows,
+				values: [...WORKFLOW_MODES],
+			},
 			...toolNames.map((n) => ({
 				id: TOOL + n,
 				group: "Tools denied at level strict",
@@ -54,6 +71,7 @@ export async function openSettings(ctx: ExtensionCommandContext, pi: ExtensionAP
 		apply: (sc, id, next) => {
 			const path = configPath(sc, cwd, agentDir);
 			if (id === "level") save(path, { level: next as Level });
+			else if (id === "workflows") save(path, { workflows: next as WorkflowMode });
 			else {
 				const name = id.slice(TOOL.length);
 				const denied = new Set(load(agentDir, cwd).deniedTools);

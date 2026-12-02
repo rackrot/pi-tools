@@ -8,7 +8,7 @@ description: "Runs, writes, saves and packages SubagentWorkflow scripts; covers 
 
 A workflow is a JavaScript script that spawns and coordinates subagents: fan out over a list found at runtime, push each item through stages, verify before believing. Each `agent()` call is a real subagent. The script itself has no filesystem or network.
 
-Use the `Agent` tool for one task, or a few you can name up front. Use a workflow when the agent count depends on something discovered, work flows through stages, or findings need independent verification. Each agent costs a subprocess, so do not dress one task up as a workflow. Only run one when the user asked for it or the task clearly fits; this skill does not authorize a run.
+Use the `Agent` tool for one task, or a few you can name up front. Use a workflow when the agent count depends on something discovered, work flows through stages, or findings need independent verification. Each agent costs a subprocess, so do not dress one task up as a workflow. Run one when the task clearly fits, or when the user asks for one.
 
 ## Shipped workflows
 

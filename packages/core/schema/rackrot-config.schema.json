@@ -2189,6 +2189,24 @@
 						"codemode"
 					],
 					"description": "Tools denied to the main session at `strict`. A later layer replaces the list; the delegation tools are never denied."
+				},
+				"workflows": {
+					"anyOf": [
+						{
+							"type": "string",
+							"const": "off"
+						},
+						{
+							"type": "string",
+							"const": "suggest"
+						},
+						{
+							"type": "string",
+							"const": "auto"
+						}
+					],
+					"default": "suggest",
+					"description": "Lists the available workflows in the system prompt. `suggest`: offer a fitting workflow and run it once the user agrees. `auto`: the user has opted in, so run a fitting workflow without asking. `off`: no list. Independent of `level`."
 				}
 			},
 			"additionalProperties": false,

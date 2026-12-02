@@ -3,6 +3,9 @@ import { configPath, editConfig, readConfig, type Scope } from "@rackrot/pi-core
 export const LEVELS = ["off", "lean", "delegate", "orchestrator", "strict"] as const;
 export type Level = (typeof LEVELS)[number];
 
+export const WORKFLOW_MODES = ["off", "suggest", "auto"] as const;
+export type WorkflowMode = (typeof WORKFLOW_MODES)[number];
+
 export const SETTINGS_KEY = "orchestration";
 
 /** Tools `strict` must never take from the main session: they are how it delegates and asks. */
@@ -18,11 +21,13 @@ export const DEFAULT_DENIED = ["read", "edit", "write", "bash", "grep", "find", 
 export interface Orchestration {
 	level: Level;
 	deniedTools: string[];
+	workflows: WorkflowMode;
 }
 
 interface Raw {
 	level?: Level;
 	deniedTools?: string[];
+	workflows?: WorkflowMode;
 }
 
 /** Keeps only well-formed fields; anything else is ignored. */
@@ -31,6 +36,8 @@ export function parseRaw(raw: unknown): Raw {
 	const v = raw as Record<string, unknown>;
 	const out: Raw = {};
 	if (LEVELS.includes(v.level as Level)) out.level = v.level as Level;
+	if (WORKFLOW_MODES.includes(v.workflows as WorkflowMode))
+		out.workflows = v.workflows as WorkflowMode;
 	if (Array.isArray(v.deniedTools))
 		out.deniedTools = v.deniedTools.filter((t): t is string => typeof t === "string");
 	return out;
@@ -42,6 +49,7 @@ export function resolve(layers: Raw[]): Orchestration {
 	return {
 		level: merged.level ?? "off",
 		deniedTools: merged.deniedTools ?? DEFAULT_DENIED,
+		workflows: merged.workflows ?? "suggest",
 	};
 }
 

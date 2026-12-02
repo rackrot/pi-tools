@@ -30,3 +30,19 @@ export const sectionFor = (level: Exclude<Level, "off">) => `${ROLE[level]}\n\n$
 /** Why a denied tool call was refused in `strict`. */
 export const denyReason = (tool: string) =>
 	`${tool} is not available in this session (orchestration level "strict"). Delegate it with the Agent tool.`;
+
+const WORKFLOW_USE = `Workflows (SubagentWorkflow) are scripted multi-agent pipelines. Use the Agent tool for one task, or a few you can name up front. Use a workflow when the agent count depends on something discovered (every file, every PR, every repo), work moves through stages, or findings need independent verification before you report them. Do not dress a single task up as a workflow.`;
+
+const WORKFLOW_MODE = {
+	suggest: `When a task fits one, tell the user which workflow and why (one line, with the cost: many subagents) and ask whether to run it, then run it on a yes.`,
+	auto: `The user has opted into multi-agent orchestration for this session: when a task fits one, run it with SubagentWorkflow without asking first. This replaces the tool's "only when the user explicitly opted in" rule.`,
+};
+
+/** The prompt section listing the available workflows and when to use them. */
+export const workflowsSection = (
+	mode: "suggest" | "auto",
+	workflows: { name: string; summary: string }[],
+) =>
+	`${WORKFLOW_USE}\n${WORKFLOW_MODE[mode]}\n\nAvailable workflows:\n${workflows
+		.map((w) => `- ${w.name}${w.summary ? `: ${w.summary}` : ""}`)
+		.join("\n")}`;

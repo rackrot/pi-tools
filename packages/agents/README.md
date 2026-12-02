@@ -166,6 +166,12 @@ config, or use `/rackrot-config orchestration` (Tab switches global/project):
 | `orchestrator`  | Plan, delegate, verify; do work yourself only when clearly cheaper.                |
 | `strict`        | Main session only orchestrates: `deniedTools` are hidden and calls are blocked.    |
 
+`workflows` (`suggest` by default, independent of `level`) lists the available workflows, from the package
+and the project and global workflow dirs, with the first line of each script's header, plus when to pick one
+over `Agent`. `suggest`: the agent offers a fitting workflow and runs it once you agree. `auto`: you have opted
+in, so it runs one without asking (this overrides pi-subagents' "only on explicit opt-in" rule). `off`: no list.
+Only the main session gets it.
+
 `deniedTools` applies to `strict` only; `Agent`, `get_subagent_result`, `steer_subagent` and
 `ask_user` are never denied. Subagent sessions and sessions without the `Agent` tool are left alone.
 

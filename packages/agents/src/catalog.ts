@@ -1,11 +1,11 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { CatalogItem } from "@rackrot/pi-core/usage";
 import { agentsDir, discoverAgents, isAgentDisabled } from "./store.ts";
 
-/** Workflow names (file stems of `*.js`) from this package and the project and global workflow dirs. */
-export function discoverWorkflows(packageDir: string, agentDir: string, cwd: string): string[] {
-	const names = new Set<string>();
+/** Workflow script files by name; a later dir (project, global) replaces the package's. */
+function workflowFiles(packageDir: string, agentDir: string, cwd: string): Map<string, string> {
+	const files = new Map<string, string>();
 	for (const dir of [
 		join(packageDir, "workflows"),
 		join(cwd, ".pi", "workflows"),
@@ -13,8 +13,28 @@ export function discoverWorkflows(packageDir: string, agentDir: string, cwd: str
 		join(agentDir, "workflows"),
 	])
 		if (existsSync(dir))
-			for (const f of readdirSync(dir)) if (f.endsWith(".js")) names.add(basename(f, ".js"));
-	return [...names].sort();
+			for (const f of readdirSync(dir))
+				if (f.endsWith(".js")) files.set(basename(f, ".js"), join(dir, f));
+	return files;
+}
+
+/** Workflow names (file stems of `*.js`) from this package and the project and global workflow dirs. */
+export function discoverWorkflows(packageDir: string, agentDir: string, cwd: string): string[] {
+	return [...workflowFiles(packageDir, agentDir, cwd).keys()].sort();
+}
+
+/** Each workflow with the text after the dash on its header comment's first line (`name.js — what it does`). */
+export function workflowSummaries(
+	packageDir: string,
+	agentDir: string,
+	cwd: string,
+): { name: string; summary: string }[] {
+	return [...workflowFiles(packageDir, agentDir, cwd)]
+		.sort(([a], [b]) => a.localeCompare(b))
+		.map(([name, file]) => {
+			const first = readFileSync(file, "utf8").match(/^\s*\/\*\*\s*\n?\s*\*\s*(.+)$/m)?.[1] ?? "";
+			return { name, summary: first.replace(/^\S+\s+[—-]\s+/, "").trim() };
+		});
 }
 
 /**

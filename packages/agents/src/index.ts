@@ -41,7 +41,7 @@ const lockDirs = (agentDir: string, cwd: string) => [
  * cross-extension RPC do not go through it; `SubagentWorkflow` calls get the settings as `args.agents`.
  */
 export default function (pi: ExtensionAPI) {
-	orchestration(pi);
+	orchestration(pi, PACKAGE_DIR);
 
 	registerCatalogSource((cwd) =>
 		usageCatalog(

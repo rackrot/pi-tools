@@ -1,7 +1,8 @@
 import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { registerConfigSection } from "@rackrot/pi-core/config-ui";
+import { workflowSummaries } from "../catalog.ts";
 import { DEFAULT_DENIED, type Level, load, PROTECTED_TOOLS } from "./config.ts";
-import { denyReason, sectionFor } from "./prompt.ts";
+import { denyReason, sectionFor, workflowsSection } from "./prompt.ts";
 import { openSettings } from "./settings-ui.ts";
 
 interface ToolRef {
@@ -29,7 +30,13 @@ export function decide(
 	return { section: sectionFor(level), blocked };
 }
 
-export default function (pi: ExtensionAPI) {
+/** Workflows are advertised only to the main session, which has the real `SubagentWorkflow` tool. */
+function hasWorkflows(mode: string, tools: ToolRef[]): boolean {
+	const t = tools.find((x) => x.name === "SubagentWorkflow");
+	return mode !== "off" && !!t && t.source !== "sdk";
+}
+
+export default function (pi: ExtensionAPI, packageDir: string) {
 	let blocked = new Set<string>();
 
 	pi.on("before_agent_start", (event, ctx) => {
@@ -41,6 +48,12 @@ export default function (pi: ExtensionAPI) {
 		const sections = (opts.sections ??= {});
 		if (d.section) sections.orchestration = d.section;
 		else delete sections.orchestration;
+		const workflows = hasWorkflows(cfg.workflows, tools)
+			? workflowSummaries(packageDir, getAgentDir(), ctx.cwd)
+			: [];
+		if (workflows.length && cfg.workflows !== "off")
+			sections.workflows = workflowsSection(cfg.workflows, workflows);
+		else delete sections.workflows;
 		if (blocked.size) {
 			const kept = opts.selectedTools.filter((t) => !blocked.has(t));
 			opts.selectedTools.splice(0, opts.selectedTools.length, ...kept);
