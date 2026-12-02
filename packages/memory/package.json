@@ -9,12 +9,13 @@
 	],
 	"license": "MIT",
 	"files": [
+		"bin",
 		"src",
 		"skills",
 		"README.md"
 	],
 	"bin": {
-		"pi-memory": "./src/cli.ts"
+		"pi-memory": "./bin/pi-memory.js"
 	},
 	"scripts": {
 		"test": "node --test test/*.test.ts"
@@ -30,6 +31,7 @@
 	"dependencies": {
 		"@huggingface/transformers": "^4.3.2",
 		"@typesafe-ai/sdk": "^0.7.0",
+		"jiti": "^2.7.0",
 		"yaml": "^2.8.0"
 	},
 	"peerDependencies": {

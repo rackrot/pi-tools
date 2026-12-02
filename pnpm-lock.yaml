@@ -140,6 +140,9 @@ importers:
       '@typesafe-ai/sdk':
         specifier: ^0.7.0
         version: 0.7.0
+      jiti:
+        specifier: ^2.7.0
+        version: 2.7.0
       typebox:
         specifier: '*'
         version: 1.4.7
