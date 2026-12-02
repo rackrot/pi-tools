@@ -1,0 +1,50 @@
+{
+	"name": "@rackrot/pi-wiki",
+	"version": "0.0.0",
+	"description": "A human-readable wiki built from coding-agent sessions, inside the pi-memory Obsidian vault, as an Open Knowledge Format bundle",
+	"type": "module",
+	"keywords": [
+		"pi-package",
+		"pi-extension"
+	],
+	"license": "MIT",
+	"bin": {
+		"pi-wiki": "./bin/pi-wiki.js"
+	},
+	"files": [
+		"bin",
+		"src",
+		"README.md"
+	],
+	"scripts": {
+		"test": "node --test test/*.test.ts"
+	},
+	"pi": {
+		"extensions": [
+			"./src/index.ts"
+		]
+	},
+	"dependencies": {
+		"jiti": "^2.7.0",
+		"@rackrot/pi-memory": "workspace:*",
+		"yaml": "^2.8.0"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": "*",
+		"@rackrot/pi-core": ">=0.9.0"
+	},
+	"devDependencies": {
+		"@rackrot/pi-core": "workspace:*"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/rackrot/pi-tools.git",
+		"directory": "packages/wiki"
+	},
+	"engines": {
+		"node": ">=24"
+	}
+}

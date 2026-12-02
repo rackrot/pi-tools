@@ -37,6 +37,9 @@
 		},
 		"packages/mcp-templates": {
 			"component": "pi-mcp-templates"
+		},
+		"packages/wiki": {
+			"component": "pi-wiki"
 		}
 	},
 	"changelog-sections": [

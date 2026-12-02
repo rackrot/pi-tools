@@ -9,5 +9,6 @@
 	"packages/gitignore": "1.0.1",
 	"packages/jj": "1.0.3",
 	"packages/memory": "2.1.0",
-	"packages/mcp-templates": "1.2.0"
+	"packages/mcp-templates": "1.2.0",
+	"packages/wiki": "0.0.0"
 }
