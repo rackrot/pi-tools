@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.1.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v2.0.1...pi-memory-v2.1.0) (2026-12-02)
+
+
+### Features
+
+* **memory:** 5 tags, seed vocabulary, extra_tags, lifecycle, full --help ([0a78fcc](https://github.com/rackrot/pi-tools/commit/0a78fcc3571bab0d709ccf3f880a80fa173b6d83))
+* **memory:** daily schedule with configurable time, weekday and day of month ([56e547d](https://github.com/rackrot/pi-tools/commit/56e547d2cccb1e30abdedc35c778b693ad58819a))
+
+
+### Bug Fixes
+
+* **memory:** launch timer unit and detached consolidate via the jiti shim ([627930b](https://github.com/rackrot/pi-tools/commit/627930bce1b09559988f43775ae2a6a626c51260))
+
 ## [2.0.1](https://github.com/rackrot/pi-tools/compare/pi-memory-v2.0.0...pi-memory-v2.0.1) (2026-12-02)
 
 
