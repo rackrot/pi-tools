@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.8.0...pi-agents-v0.9.0) (2026-12-02)
+
+
+### Features
+
+* **agents:** advertise available workflows in the system prompt ([348f1b5](https://github.com/rackrot/pi-tools/commit/348f1b51c3de9a1ea6f336fa69d224e66efd9732))
+
 ## [0.8.0](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.7.0...pi-agents-v0.8.0) (2026-12-02)
 
 
