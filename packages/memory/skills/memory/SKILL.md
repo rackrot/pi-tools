@@ -32,7 +32,7 @@ Notes live in a git-backed Obsidian vault. Humans edit the same files, so treat 
 
 ## Scope
 
-`project` notes belong to the current repo; `global` notes apply to every project. Notes outside the agent folder are the user's: search and read them (`scope: vault`), never write there. Retire notes with `memory_archive`; nothing is deleted. Notes are committed automatically (on a timer and at session end); call `memory_sync` only when the user asks to sync now.
+Three tiers: `project` notes belong to the current repo; `user` notes are the user's preferences and apply everywhere; `global` notes are tool and environment facts that apply to every project. Notes outside the agent folder are the user's: search and read them (`scope: vault`), never write there. Retire notes with `memory_archive`; nothing is deleted. Notes are committed automatically (on a timer and at session end); call `memory_sync` only when the user asks to sync now.
 
 ## Setup
 

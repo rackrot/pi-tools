@@ -3,7 +3,7 @@ import { join, posix } from "node:path";
 import { type ParsedNote, parseNote, supersededBy } from "./note.ts";
 import { splitIndex } from "./overview.ts";
 import type { Memory } from "./tools.ts";
-import { agentRel, archiveRel, projectRel, walkMarkdown } from "./vault.ts";
+import { agentRel, isSharedTier, projectRel, walkMarkdown } from "./vault.ts";
 
 const HINT =
 	"Long-term memory is available (memory_search, memory_read, memory_write, memory_archive, memory_sync). Search before writing, read before updating, never store secrets.";
@@ -42,7 +42,6 @@ export const resetInjection = (m: Memory) => {
 export function buildInjection(m: Memory): string {
 	const { cfg } = m;
 	const mine = `${projectRel(cfg, m.project.slug)}/`;
-	const projects = `${posix.join(agentRel(cfg), cfg.projects)}/`;
 	let left = cfg.injectBudgetChars - HINT.length;
 	const parts = [HINT];
 	const add = (text: string, cap: number) => {
@@ -57,10 +56,7 @@ export function buildInjection(m: Memory): string {
 
 	const read = (rel: string) => readNote(join(cfg.root, rel));
 	const notes = walkMarkdown(cfg.root, agentRel(cfg))
-		.filter(
-			(p) =>
-				!p.startsWith(`${archiveRel(cfg)}/`) && (p.startsWith(mine) || !p.startsWith(projects)),
-		)
+		.filter((p) => p.startsWith(mine) || isSharedTier(cfg, p))
 		.map((path) => ({ path, ...read(path) }));
 
 	const overview = notes.find((n) => n.path === `${mine}Overview.md`);

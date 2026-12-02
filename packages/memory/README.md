@@ -99,7 +99,9 @@ Don't run obsidian-git's auto-commit/auto-push on the same device while the agen
 ## Layout
 
 ```
-<root>/<agentDir>/                      global agent notes
+<root>/<agentDir>/Global/               tools and environment facts (every project)
+<root>/<agentDir>/User/                 the user's preferences (every project)
+<root>/<agentDir>/                      loose notes from older versions, read as Global
 <root>/<agentDir>/archive/              archived notes (read-only)
 <root>/<agentDir>/<projects>/<slug>/    Overview.md, Decisions/, Log/, Handoffs/
 ```
@@ -111,7 +113,7 @@ stored, so project notes work across machines. Notes have `type`, `created`, `up
 
 ## Tools
 
-`memory_search` (project, global, vault or all; BM25 plus vectors, optional reranker), `memory_read`, `memory_write`,
+`memory_search` (project, user, global, vault or all; BM25 plus vectors, optional reranker), `memory_read`, `memory_write`,
 `memory_archive`, `memory_sync`. `memory_write`:
 
 - refuses to create a note whose title and body are at least 60% word-similar (Jaccard) to an existing one in the same folder;

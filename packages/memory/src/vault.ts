@@ -39,6 +39,26 @@ export const archiveRel = (cfg: MemoryConfig) => posix.join(agentRel(cfg), "arch
 export const projectRel = (cfg: MemoryConfig, slug: string) =>
 	posix.join(agentRel(cfg), toPosix(cfg.projects), slug);
 
+export type Tier = "project" | "user" | "global";
+
+/** Vault-relative folder of a tier: `Global/`, `User/` or the project's folder. */
+export const tierDir = (cfg: MemoryConfig, tier: Tier, slug: string) =>
+	tier === "project"
+		? projectRel(cfg, slug)
+		: posix.join(agentRel(cfg), tier === "user" ? "User" : "Global");
+
+/** True for agent notes in the User/ or Global/ tiers, or loose in the agent folder (old layout, read as Global). */
+export function isSharedTier(cfg: MemoryConfig, path: string): boolean {
+	const agent = `${agentRel(cfg)}/`;
+	if (!path.startsWith(agent)) return false;
+	const rest = path.slice(agent.length);
+	return !(
+		path.startsWith(`${archiveRel(cfg)}/`) ||
+		path.startsWith(`${posix.join(agentRel(cfg), toPosix(cfg.projects))}/`) ||
+		rest.startsWith(".")
+	);
+}
+
 /**
  * Resolves a vault-relative (or absolute) path to an absolute path plus its vault-relative form.
  * Reads may go anywhere under root except `.git`; writes only under the agent folder, never in

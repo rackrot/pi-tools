@@ -32,13 +32,16 @@ import {
 	agentRel,
 	archiveRel,
 	type ConfiguredConfig,
+	isSharedTier,
 	type ProjectInfo,
 	projectRel,
 	resolveInVault,
 	resolveProject,
+	type Tier,
+	tierDir,
 } from "./vault.ts";
 
-export type Scope = "project" | "global";
+export type Scope = Tier;
 export type SearchScope = Scope | "vault" | "all";
 
 /** Everything a session needs: config, the vault index, git sync and the stale-write ledger. */
@@ -118,14 +121,14 @@ export function kickEmbeddings(m: Memory) {
 const isArchived = (m: Memory, path: string) => path.startsWith(`${archiveRel(m.cfg)}/`);
 
 function accepts(m: Memory, scope: SearchScope): (path: string) => boolean {
-	const agent = `${agentRel(m.cfg)}/`;
-	const projects = `${posix.join(agentRel(m.cfg), m.cfg.projects)}/`;
-	const mine = `${projectRel(m.cfg, m.project.slug)}/`;
+	const dir = (tier: Tier) => `${tierDir(m.cfg, tier, m.project.slug)}/`;
 	const inScope = (p: string) =>
 		scope === "all" ||
-		(scope === "project" && p.startsWith(mine)) ||
-		(scope === "global" && p.startsWith(agent) && !p.startsWith(projects)) ||
-		(scope === "vault" && !p.startsWith(agent));
+		(scope === "project" && p.startsWith(dir("project"))) ||
+		(scope === "user" && p.startsWith(dir("user"))) ||
+		(scope === "global" &&
+			(p.startsWith(dir("global")) || (isSharedTier(m.cfg, p) && !p.startsWith(dir("user"))))) ||
+		(scope === "vault" && !p.startsWith(`${agentRel(m.cfg)}/`));
 	return (p) => !isArchived(m, p) && inScope(p);
 }
 
@@ -222,7 +225,7 @@ export interface WriteParams {
 	inbox?: boolean;
 }
 
-const label = (m: Memory, scope: Scope) => (scope === "project" ? m.project.slug : "global");
+const label = (m: Memory, scope: Scope) => (scope === "project" ? m.project.slug : scope);
 
 /** Creates the project's Overview.md (recording the remote) the first time project notes are written. */
 function ensureOverview(m: Memory) {
@@ -253,7 +256,7 @@ export function noteTarget(m: Memory, p: WriteParams) {
 	const name = p.type === "overview" ? "Overview" : safeName(p.title);
 	if (!name)
 		throw new Error("title is empty after removing characters that are not allowed in file names");
-	const dir = p.scope === "project" ? projectRel(m.cfg, m.project.slug) : agentRel(m.cfg);
+	const dir = tierDir(m.cfg, p.scope, m.project.slug);
 	return {
 		name,
 		rel: posix.join(
@@ -401,7 +404,7 @@ export function registerTools(pi: ExtensionAPI, get: (cwd: string) => Promise<Me
 		name: "memory_search",
 		label: "Memory Search",
 		description:
-			"Search long-term memory notes (project, global, human vault). Returns title, path and a snippet.",
+			"Search long-term memory notes (project, user, global, human vault). Returns title, path and a snippet.",
 		promptSnippet: "Search long-term memory notes",
 		parameters: Type.Object({
 			query: Type.String({ description: "What you are looking for" }),
@@ -409,12 +412,14 @@ export function registerTools(pi: ExtensionAPI, get: (cwd: string) => Promise<Me
 				Type.Union(
 					[
 						Type.Literal("project"),
+						Type.Literal("user"),
 						Type.Literal("global"),
 						Type.Literal("vault"),
 						Type.Literal("all"),
 					],
 					{
-						description: "project notes, global agent notes, vault (human notes) or all (default)",
+						description:
+							"project notes, user (preferences), global (tools and environment), vault (human notes) or all (default)",
 					},
 				),
 			),
@@ -448,7 +453,10 @@ export function registerTools(pi: ExtensionAPI, get: (cwd: string) => Promise<Me
 				{ description: "Kind of note" },
 			),
 			body: Type.String({ description: "Markdown body; link related notes with [[wikilinks]]" }),
-			scope: Type.Union([Type.Literal("project"), Type.Literal("global")]),
+			scope: Type.Union([Type.Literal("project"), Type.Literal("user"), Type.Literal("global")], {
+				description:
+					"project: this repo; user: the user's preferences; global: tools and environment facts",
+			}),
 			pin: Type.Optional(Type.Boolean({ description: "Inject into every session" })),
 			status: Type.Optional(
 				Type.Union([Type.Literal("open"), Type.Literal("done")], { description: "For handoffs" }),

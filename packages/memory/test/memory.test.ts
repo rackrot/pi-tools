@@ -83,28 +83,38 @@ test("write indexes the note and commits only the paths it wrote", async () => {
 	memoryWrite(m, note());
 	assert.match(
 		await memorySearch(m, { query: "blue green deploy", scope: "global" }),
-		/Agent\/Deploy uses blue green\.md/,
+		/Agent\/Global\/Deploy uses blue green\.md/,
 	);
 
 	await m.sync.commit();
 	assert.equal(
 		sh(root, "show", "--name-only", "--format=%s", "HEAD").trim(),
-		"memory(global): add Deploy uses blue green\n\nAgent/Deploy uses blue green.md",
+		"memory(global): add Deploy uses blue green\n\nAgent/Global/Deploy uses blue green.md",
 	);
 	const status = sh(root, "status", "--porcelain");
 	assert.match(status, /M human\.md/);
 	assert.match(status, /\?\? draft\.md/);
 });
 
+test("a user-scope note lands in User/ and is only found by user scope", async () => {
+	const { m, root } = await setup();
+	memoryWrite(m, note({ title: "Prefers tabs", scope: "user", body: "The user prefers tabs." }));
+	assert.ok(existsSync(join(root, "Agent", "User", "Prefers tabs.md")));
+	const q = { query: "prefers tabs" };
+	assert.match(await memorySearch(m, { ...q, scope: "user" }), /Agent\/User\/Prefers tabs\.md/);
+	assert.match(await memorySearch(m, { ...q, scope: "project" }), /No notes match/);
+	assert.match(await memorySearch(m, { ...q, scope: "global" }), /No notes match/);
+});
+
 test("stale-write guard and vault boundaries", async () => {
 	const { m, root } = await setup();
 	memoryWrite(m, note());
-	const file = join(root, "Agent", "Deploy uses blue green.md");
+	const file = join(root, "Agent", "Global", "Deploy uses blue green.md");
 
 	memoryWrite(m, note({ body: "Updated after our own write." }));
 	writeFileSync(file, `${readFileSync(file, "utf8")}\nhuman addition\n`);
 	assert.throws(() => memoryWrite(m, note({ body: "overwrite" })), /changed on disk/);
-	memoryRead(m, "Agent/Deploy uses blue green.md");
+	memoryRead(m, "Agent/Global/Deploy uses blue green.md");
 	memoryWrite(m, note({ body: "merged with the human addition" }));
 
 	m.hashes.clear();
@@ -114,7 +124,7 @@ test("stale-write guard and vault boundaries", async () => {
 	assert.throws(() => memoryRead(m, ".git/config"), /off limits/);
 	// A title cannot climb out of the agent folder: separators are flattened into the file name.
 	memoryWrite(m, note({ title: "../../escape", body: "different words entirely here" }));
-	assert.ok(existsSync(join(root, "Agent", "escape.md")));
+	assert.ok(existsSync(join(root, "Agent", "Global", "escape.md")));
 	assert.ok(!existsSync(join(root, "..", "escape.md")));
 });
 
@@ -395,7 +405,7 @@ test("a superseded note is marked, ranked after current notes, and not injected"
 		note({
 			title: "Deploy new",
 			body: "Deploy with capistrano replaced by blue green.",
-			supersedes: ["Agent/Deploy old.md"],
+			supersedes: ["Agent/Global/Deploy old.md"],
 		}),
 	);
 	const out = await memorySearch(m, { query: "deploy capistrano", scope: "global" });
@@ -418,8 +428,8 @@ test("decision checks block injection, advise on outdated notes, and fail open",
 	const p = note({ title: "Deploy new", body: "Deploy with capistrano replaced by blue green." });
 	const rel = noteTarget(m, p).rel;
 
-	const out = await checkWrite(m, fake({ "outdates:Agent/Deploy old.md": 0.9 }), rel, p);
-	assert.match(out.advice.join(), /supersedes: \["Agent\/Deploy old\.md"\]/);
+	const out = await checkWrite(m, fake({ "outdates:Agent/Global/Deploy old.md": 0.9 }), rel, p);
+	assert.match(out.advice.join(), /supersedes: \["Agent\/Global\/Deploy old\.md"\]/);
 	assert.equal((await checkWrite(m, fake({ injection: 0.9 }), rel, p)).blocked !== undefined, true);
 	// Between the thresholds a write is not blocked: a false positive must not refuse a legitimate rule.
 	assert.equal((await checkWrite(m, fake({ injection: 0.6 }), rel, p)).blocked, undefined);
@@ -432,7 +442,7 @@ test("decision checks block injection, advise on outdated notes, and fail open",
 	const failed = await checkWrite(m, down, rel, p);
 	assert.equal(failed.blocked, undefined);
 	assert.match(failed.advice.join(), /skipped: 503/);
-	const notes = [{ id: 1, path: "Agent/Deploy old.md", title: "Deploy old", body: "x" }];
+	const notes = [{ id: 1, path: "Agent/Global/Deploy old.md", title: "Deploy old", body: "x" }];
 	assert.deepEqual((await filterRelevant(m, down, "deploy", notes)).notes, notes);
 });
 
