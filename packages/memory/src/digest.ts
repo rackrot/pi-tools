@@ -3,7 +3,7 @@ import { join, posix } from "node:path";
 import { writeAtomic } from "./atomic.ts";
 import { findSecret, hashText, serializeNote } from "./note.ts";
 import { refreshIndex } from "./overview.ts";
-import type { Summarize } from "./summary.ts";
+import { type Summarize, withinLength } from "./summary.ts";
 import type { Memory } from "./tools.ts";
 import { projectRel } from "./vault.ts";
 
@@ -74,8 +74,9 @@ export async function digestSession(
 	);
 	if (existsSync(join(m.cfg.root, rel))) return "no digest: already written";
 
-	const out = (await summarize(DIGEST_SYSTEM, `Session transcript:\n\n${text}`)).trim();
-	if (!out) return "rejected: model returned nothing";
+	const first = (await summarize(DIGEST_SYSTEM, `Session transcript:\n\n${text}`)).trim();
+	if (!first) return "rejected: model returned nothing";
+	const out = await withinLength(summarize, DIGEST_SYSTEM, first, MAX_DIGEST_CHARS);
 	if (out.length > MAX_DIGEST_CHARS) return "rejected: digest is too long";
 	const secret = findSecret(out);
 	if (secret) return `rejected: digest looks like it contains a secret (${secret})`;

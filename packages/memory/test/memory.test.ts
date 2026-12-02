@@ -442,6 +442,25 @@ test("summary worker rewrites prose only, resets the counter, and rejects unsafe
 	}
 	assert.equal(m.sync.dirty.size, 0);
 
+	// Overlong prose is shortened by a second call instead of rejected; still too long is rejected.
+	const long = "x".repeat(4000);
+	const calls: string[] = [];
+	const shortened = await summarizeProject(
+		m,
+		async (_s, p) => {
+			calls.push(p);
+			return calls.length === 1 ? long : "# Widget\n\nShort.";
+		},
+		{ force: true },
+	);
+	assert.equal(shortened, "summary refreshed");
+	assert.match(calls[1], /limit is 3000/);
+	assert.match(readFileSync(abs, "utf8"), /Short\./);
+	assert.match(await summarizeProject(m, async () => long, { force: true }), /too long/);
+	writeFileSync(abs, before);
+	m.hashes.delete(rel);
+	m.sync.dirty.clear();
+
 	let prompt = "";
 	const result = await summarizeProject(m, async (_s, p) => {
 		prompt = p;

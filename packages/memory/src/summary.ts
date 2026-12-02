@@ -23,6 +23,22 @@ export const SYSTEM = [
 /** One model call: system prompt and user prompt in, text out. */
 export type Summarize = (system: string, prompt: string) => Promise<string>;
 
+/** Models often overshoot a length target; ask once to shorten before giving up on the output. */
+export async function withinLength(
+	summarize: Summarize,
+	system: string,
+	out: string,
+	max: number,
+): Promise<string> {
+	if (out.length <= max) return out;
+	return (
+		await summarize(
+			system,
+			`This reply is ${out.length} characters; the limit is ${max}. Shorten it to at most ${Math.floor(max * 0.8)} characters, keeping the most important facts, in the same format. Reply with the shortened text only.\n\n${out}`,
+		)
+	).trim();
+}
+
 /**
  * Rewrites the prose of the project's Overview (everything outside the index markers) from its
  * notes. Returns a one-line status; throws only when `summarize` does. Skips when fewer than
@@ -80,8 +96,9 @@ export async function summarizeProject(
 		`Write the new prose (at most about ${BUDGET_CHARS} characters).`,
 	].join("\n\n");
 
-	const out = (await summarize(SYSTEM, prompt)).trim();
-	if (!out) return "rejected: model returned nothing";
+	const first = (await summarize(SYSTEM, prompt)).trim();
+	if (!first) return "rejected: model returned nothing";
+	const out = await withinLength(summarize, SYSTEM, first, 2 * BUDGET_CHARS);
 	if (out.includes(INDEX_START) || out.includes(INDEX_END))
 		return "rejected: model output contained the index markers";
 	if (out.length > 2 * BUDGET_CHARS) return "rejected: model output is too long";
