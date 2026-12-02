@@ -1,6 +1,6 @@
 {
 	"name": "@rackrot/pi-research",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"description": "Record, search and review research (packages, frameworks, practices, topics) in a local SQLite store with staleness tracking",
 	"type": "module",
 	"keywords": [
