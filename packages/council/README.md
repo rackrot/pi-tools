@@ -19,7 +19,7 @@ pi install npm:@rackrot/pi-council
 
 Each tool's description carries its usage guidance, the default model and override options' `useWhen` text, or the preset rosters, and each adds a prompt snippet and guideline. These are fixed when pi loads the extension, so saving in the screen runs `/reload` for you; after editing the config by hand run `/reload` yourself. A disabled tool, or `council` with no presets, is not registered. Settings are still re-read on every call, so a model or prompt change takes effect even before the reload.
 
-Models are `provider/model` strings of concrete models (not `alias/...` virtual models). Config goes under
+Models are `provider/model` strings. `alias/<name>` model aliases (`@rackrot/pi-model-aliases`) work anywhere a model is named: the call goes to the alias's first usable entry and fails over to the next when one runs out of usage. Config goes under
 `council` in `~/.pi/agent/rackrot/config.json(c)` or `.pi/rackrot.json(c)` (project overrides global per section).
 Settings are re-read on every call; descriptions refresh on `/reload`.
 
@@ -97,7 +97,7 @@ Settings are re-read on every call; descriptions refresh on `/reload`.
 | `thinking`                                     | model default | `minimal`, `low`, `medium`, `high`, `xhigh`, `max`.                                                                 |
 | `timeoutSeconds`                               | 300           | Per model call.                                                                                                     |
 
-When the session runs on a model alias (`@rackrot/pi-model-aliases`), "session model" means the concrete model that produced the latest reply. Aliases themselves cannot be called, so configure a concrete `provider/model` if you want a fixed one.
+When no model is configured, the session's own model is used, and when the session runs on a model alias that alias is called, with the same failover.
 
 If some councillors fail, the synthesizer works from the rest and the failures are listed. If every councillor fails the
 tool errors. If the synthesizer fails, the raw councillor answers are returned.

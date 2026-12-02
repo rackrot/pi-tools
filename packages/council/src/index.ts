@@ -26,11 +26,7 @@ const text = (t: string, details: Record<string, unknown> = {}) => ({
 
 /** The session's current model as a fallback when no model is configured. */
 function sessionModel(ctx: ExtensionContext): ModelRef[] {
-	const model = sessionModelId(ctx.model, ctx.sessionManager.getBranch());
-	if (!model && ctx.model)
-		throw new Error(
-			`The session model ${ctx.model.provider}/${ctx.model.id} is an alias that has not answered yet, so there is no concrete model to call. Set one with /rackrot-config council.`,
-		);
+	const model = sessionModelId(ctx.model);
 	return model ? [{ model }] : [];
 }
 

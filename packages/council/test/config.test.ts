@@ -80,16 +80,10 @@ test("splitModel keeps slashes in the id", () => {
 	assert.deepEqual(splitModel("openrouter/x/y"), { provider: "openrouter", id: "x/y" });
 });
 
-test("a session on a model alias falls back to the model that last answered", () => {
-	const alias = { provider: "alias", id: "sonnet", api: "pi-virtual" };
-	const reply = (provider: string, model: string) => ({
-		type: "message",
-		message: { role: "assistant", provider, model },
-	});
-	const branch = [reply("a", "old"), reply("b", "x/new"), { type: "message", message: {} }];
-	assert.equal(sessionModelId(alias, branch), "b/x/new");
-	assert.equal(sessionModelId(alias, []), undefined);
-	assert.equal(sessionModelId({ provider: "p", id: "m", api: "openai" }, branch), "p/m");
+test("the session model is passed on as provider/model, an alias included, for callModel to resolve", () => {
+	assert.equal(sessionModelId({ provider: "alias", id: "sonnet" }), "alias/sonnet");
+	assert.equal(sessionModelId({ provider: "p", id: "m" }), "p/m");
+	assert.equal(sessionModelId(undefined), undefined);
 });
 
 test("embedFiles reports missing files and truncates", () => {
