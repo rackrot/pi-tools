@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.2.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v2.1.0...pi-memory-v2.2.0) (2026-12-02)
+
+
+### Features
+
+* **core,memory,skill-index:** share embedding, reranker and decision config in pi-core ([b704b4d](https://github.com/rackrot/pi-tools/commit/b704b4d0736cdff24d3c698fdde68ca169136d04))
+* **core:** JSON Schema of the whole rackrot config, with /rackrot-config check ([04bd519](https://github.com/rackrot/pi-tools/commit/04bd5199ba08106ad1c6cd5340d698e355f0ebfa))
+* **memory:** validate notes, model replies and state files against schemas ([dbd5de1](https://github.com/rackrot/pi-tools/commit/dbd5de14fb02de4edd79db8ee4e95b49b5724f50))
+* **memory:** write notes as Open Knowledge Format with markdown links (layout v3) ([95ae756](https://github.com/rackrot/pi-tools/commit/95ae7564db8837327b72ce23454fd7a8e21891d0))
+
+
+### Bug Fixes
+
+* **memory,wiki:** config UI saved enum choices with literal quotes ([d0ff046](https://github.com/rackrot/pi-tools/commit/d0ff046b0413a709dcf3f83e057da98cab648098))
+
 ## [2.1.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v2.0.1...pi-memory-v2.1.0) (2026-12-02)
 
 
