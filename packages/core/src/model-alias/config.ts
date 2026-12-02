@@ -1,4 +1,4 @@
-import { configPath, readConfig } from "@rackrot/pi-core/config";
+import { configPath, readConfig } from "../config.ts";
 import { parseEntry } from "./select.ts";
 
 export interface AccountClone {

@@ -1,26 +1,22 @@
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { registerConfigSection } from "@rackrot/pi-core/config-ui";
-import { record } from "@rackrot/pi-core/usage";
-import { loadConfig } from "./config.ts";
+import { ALIAS_PROVIDER, usableEntries as usable } from "@rackrot/pi-core/model-alias";
+import { loadConfig } from "@rackrot/pi-core/model-alias/config";
 import {
 	failoverMessage,
 	isExhausted,
 	isUsageLimitError,
 	parseEntry,
 	pickEntry,
-} from "./select.ts";
-import { clearExhausted, loadState, markExhausted } from "./state.ts";
+} from "@rackrot/pi-core/model-alias/select";
+import { clearExhausted, loadState, markExhausted } from "@rackrot/pi-core/model-alias/state";
+import { record } from "@rackrot/pi-core/usage";
 
-/** Provider the alias models are listed under. `enabledModels` can use the bare alias name. */
-const ALIAS_PROVIDER = "alias";
 const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh"] as const;
 
-/** Entries whose model exists and has credentials. */
-function usableEntries(entries: string[], ctx: ExtensionContext): string[] {
-	const available = new Set(ctx.modelRegistry.getAvailable().map((m) => `${m.provider}/${m.id}`));
-	return entries.filter((entry) => available.has(entry));
-}
+const usableEntries = (entries: string[], ctx: ExtensionContext) =>
+	usable(entries, ctx.modelRegistry);
 
 export default function (pi: ExtensionAPI) {
 	const config = loadConfig();

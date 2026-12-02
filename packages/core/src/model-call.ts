@@ -1,4 +1,8 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { loadConfig } from "./model-alias/config.ts";
+import { ALIAS_PROVIDER, aliasCandidates } from "./model-alias/resolve.ts";
+import { isUsageLimitError } from "./model-alias/select.ts";
+import { markExhausted } from "./model-alias/state.ts";
 
 export const THINKING = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export type Thinking = (typeof THINKING)[number];
@@ -47,11 +51,35 @@ export async function callModel(
 	o: ModelCallOptions,
 ): Promise<{ ref: ModelRef; text: string }> {
 	const { provider, id } = splitModel(ref.model);
+	if (provider !== ALIAS_PROVIDER) return { ref, text: await complete(ctx, ref, o) };
+
+	// An alias is not in a bare registry; resolve it to its concrete entries, failing over on usage limits.
+	const config = loadConfig();
+	const entries = aliasCandidates(ctx.modelRegistry, config, id);
+	if (!entries.length)
+		throw new Error(`${ref.model}: no usable entry (unknown alias, missing model or credentials)`);
+	let error: unknown;
+	for (const entry of entries) {
+		try {
+			return { ref, text: await complete(ctx, { ...ref, model: entry }, o) };
+		} catch (e) {
+			error = e;
+			if (!isUsageLimitError(e instanceof Error ? e.message : String(e))) break;
+			markExhausted(entry, Date.now() + config.cooldownMs);
+		}
+	}
+	throw error;
+}
+
+async function complete(
+	ctx: Pick<ExtensionContext, "modelRegistry">,
+	ref: ModelRef,
+	o: ModelCallOptions,
+): Promise<string> {
+	const { provider, id } = splitModel(ref.model);
 	const model = ctx.modelRegistry.find(provider, id);
 	if (!model) throw new Error(`model ${ref.model} not found`);
-	if (model.api === "pi-virtual") {
-		throw new Error(`${ref.model} is a virtual model (alias); use a concrete provider/model`);
-	}
+	if (model.api === "pi-virtual") throw new Error(`${ref.model} is a virtual model`);
 	const signal = AbortSignal.any([
 		AbortSignal.timeout(o.timeoutSeconds * 1000),
 		...(o.signal ? [o.signal] : []),
@@ -74,5 +102,5 @@ export async function callModel(
 		.join("")
 		.trim();
 	if (!text) throw new Error("empty response");
-	return { ref, text };
+	return text;
 }
