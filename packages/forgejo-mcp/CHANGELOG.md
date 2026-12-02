@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/rackrot/pi-tools/compare/pi-forgejo-mcp-v0.3.1...pi-forgejo-mcp-v0.4.0) (2026-12-02)
+
+
+### Features
+
+* **core:** JSON Schema of the whole rackrot config, with /rackrot-config check ([04bd519](https://github.com/rackrot/pi-tools/commit/04bd5199ba08106ad1c6cd5340d698e355f0ebfa))
+
 ## [0.3.1](https://github.com/rackrot/pi-tools/compare/pi-forgejo-mcp-v0.3.0...pi-forgejo-mcp-v0.3.1) (2026-12-01)
 
 
