@@ -1,5 +1,6 @@
+import type { Frontmatter } from "@rackrot/pi-core/frontmatter";
 import type { ConsolidateConfig } from "./config.ts";
-import { type Frontmatter, importance } from "./note.ts";
+import { importance } from "./note.ts";
 import type { Memory } from "./tools.ts";
 import { readUses } from "./usage.ts";
 

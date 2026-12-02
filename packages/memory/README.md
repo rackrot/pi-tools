@@ -21,7 +21,7 @@ pi install npm:@rackrot/pi-memory
 
 - The agent can search and read every `.md` in it (not `.obsidian`, `.git`, `.trash`, `node_modules`, or the archive).
 - It writes only under `<root>/Agent/` (the `agentDir`). `.obsidian/` is never created or modified, and pi's built-in `write`/`edit` are blocked for `.git`, `.obsidian` and the archive. Shell commands are not inspected.
-- In Obsidian you will see an `Agent/` folder. Its notes are normal Markdown with frontmatter and `[[links]]`, so graph view and Dataview queries work on them.
+- In Obsidian you will see an `Agent/` folder. Its notes are normal Markdown with frontmatter and relative markdown links (`[Title](../Decisions/Title.md)`), so graph view and Dataview queries work on them.
 - You and the agent edit the same files. The agent only stages the paths it wrote (never `git add -A`), so your uncommitted edits are never swept into its commits. If you change a note the agent has read, its next write to it is refused until it re-reads it (the stale-write guard).
 
 **A parent folder of several vaults**, e.g. `~/Documents/Obsidian`. This works, but `Agent/` is created at the parent, outside every vault, and the whole tree is indexed. `/memory-init` warns about this; usually it is better to point `root` at one vault.
@@ -118,6 +118,8 @@ Agent notes used to live loose in `<agentDir>/`. On the next session start (or `
 With a decision model, a note goes to `User/` at p >= 0.9 and to `Global/` otherwise; without one everything goes to
 `Global/`. Uncertain notes are listed in `Global/Inbox/Migration <date>.md` to re-tier by hand. Links are by title, so none
 break. Progress is recorded as `layoutVersion` in `<agentDir>/.consolidate/state.json`; a run skips while a consolidation holds the lease.
+
+**OKF alignment (layout 3).** The `Agent/` folder is an [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format) v0.3 bundle. Notes link with relative markdown links (spaces as `%20`); old `[[Title]]` links are still read. A superseded note gets `status: deprecated` and `superseded_by: <relative path>`; a handoff's open/done state is `x-pi-status` (the tool parameter is still `status`; legacy `status: open|done` still reads). New notes get a `description` from their first line. `index.md` files (root one with `okf_version: "0.3"`) are generated and never treated as notes; a note titled `index` or `log` is written as `index (note).md`. The first run after upgrading rewrites existing `[[links]]` and statuses under `Agent/` once (commit `migrate memory layout v3`, `layoutVersion: 3`, same lease; `pi-memory migrate`); links to unknown titles are left as written, files outside `Agent/` are never touched.
 
 ## Tools
 

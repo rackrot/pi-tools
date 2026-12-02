@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
-import { parse, stringify } from "yaml";
+import { posix } from "node:path";
+import type { Frontmatter } from "@rackrot/pi-core/frontmatter";
 import { aliasTag } from "./tags.ts";
 
 export const TYPES = [
@@ -14,50 +14,54 @@ export const TYPES = [
 ] as const;
 export type NoteType = (typeof TYPES)[number];
 
-export type Frontmatter = Record<string, unknown>;
+/** A link target for a vault path, as OKF wants it: percent-encoded per segment, parentheses too. */
+const encodePath = (p: string) =>
+	p
+		.split("/")
+		.map((s) => encodeURIComponent(s).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`))
+		.join("/");
 
-export interface ParsedNote {
-	fm: Frontmatter;
-	/** The raw frontmatter text, for indexing. */
-	fmText: string;
-	body: string;
-}
+/** The path from the folder of `fromRel` to `toRel` (both vault-relative), percent-encoded: `../decisions/New%20note.md`. */
+export const relPath = (fromRel: string, toRel: string) =>
+	encodePath(posix.relative(posix.dirname(fromRel), toRel));
 
-const FM = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+/** A relative markdown link `[Title](path.md)` from the note at `fromRel` to the note at `toRel`. */
+export const linkTo = (fromRel: string, toRel: string, title: string) =>
+	`[${title}](${relPath(fromRel, toRel)})`;
 
-/** Splits frontmatter from body. Human notes may have broken YAML; that reads as no frontmatter. */
-export function parseNote(text: string): ParsedNote {
-	const m = FM.exec(text);
-	if (!m) return { fm: {}, fmText: "", body: text };
+/** The vault path a relative link target (from a file at `fromRel`) points at; `/x` resolves from `bundleRoot`. */
+export function resolveLink(fromRel: string, target: string, bundleRoot: string): string {
+	let t = target.split("#")[0];
 	try {
-		const fm = parse(m[1]) as unknown;
-		if (fm && typeof fm === "object" && !Array.isArray(fm))
-			return { fm: fm as Frontmatter, fmText: m[1], body: text.slice(m[0].length) };
+		t = decodeURIComponent(t);
 	} catch {}
-	return { fm: {}, fmText: "", body: text };
+	return t.startsWith("/")
+		? posix.normalize(posix.join(bundleRoot, t))
+		: posix.normalize(posix.join(posix.dirname(fromRel), t));
 }
 
-export const serializeNote = (fm: Frontmatter, body: string) =>
-	`---\n${stringify(fm)}---\n\n${body.trim()}\n`;
-
-/** Sets one top-level frontmatter line in raw note text (adding frontmatter if absent), leaving every other line as written. */
-export function setField(text: string, key: string, value: string | number): string {
-	const line = `${key}: ${value}`;
-	const m = FM.exec(text);
-	if (!m) return `---\n${line}\n---\n\n${text}`;
-	const re = new RegExp(`^${key}:.*$`, "m");
-	const fm = re.test(m[1]) ? m[1].replace(re, line) : `${m[1]}\n${line}`;
-	return `---\n${fm}\n---\n${text.slice(m[0].length)}`;
+/** Display title of a reference to a note: a legacy `[[Title]]` wikilink or a path, without folder and `.md`. */
+export function refTitle(ref: string): string {
+	const wiki = /^\[\[(.+?)(?:[|#].*)?\]\]$/.exec(ref.trim());
+	if (wiki) return wiki[1];
+	let base = posix.basename(ref.split("#")[0]);
+	try {
+		base = decodeURIComponent(base);
+	} catch {}
+	return base.replace(/\.md$/, "");
 }
 
-/** The title a note says replaced it, or undefined while it is current. */
+/** Handoff state (`open`/`done`): `x-pi-status`, else the legacy `status` key. */
+export function handoffState(fm: Frontmatter): "open" | "done" | undefined {
+	for (const v of [fm["x-pi-status"], fm.status]) if (v === "open" || v === "done") return v;
+}
+
+/** The title a note says replaced it, or undefined while it is current. Reads `superseded_by` as a path or a legacy `[[Title]]`. */
 export function supersededBy(fm: Frontmatter): string | undefined {
 	const v = fm.superseded_by;
-	if (typeof v === "string" && v) return v.replace(/^\[\[|\]\]$/g, "");
-	return fm.status === "superseded" ? "a newer note" : undefined;
+	if (typeof v === "string" && v) return refTitle(v);
+	return fm.status === "superseded" || fm.status === "deprecated" ? "a newer note" : undefined;
 }
-
-export const hashText = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /** A file name from a title: path separators and Obsidian-reserved characters become spaces. */
 export function safeName(title: string): string {
@@ -69,21 +73,6 @@ export function safeName(title: string): string {
 		.slice(0, 100)
 		.trim();
 }
-
-const SECRETS: [string, RegExp][] = [
-	["AWS access key", /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/],
-	["GitHub token", /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})\b/],
-	["private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
-	["API key (sk-)", /\bsk-[A-Za-z0-9_-]{20,}/],
-	// A value with letters and a digit; env references (`${TOKEN}`, `process.env.TOKEN`) and prose are fine.
-	[
-		"credential assignment",
-		/(?:password|secret|token)\s*[:=]\s*["'`]?(?!\$|process\.env|os\.environ)(?=\S*\d)(?=\S*[A-Za-z])\S{12,}/i,
-	],
-];
-
-/** Name of the first secret pattern the text matches, if any. */
-export const findSecret = (text: string) => SECRETS.find(([, re]) => re.test(text))?.[0];
 
 const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu));
 

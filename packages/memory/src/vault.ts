@@ -7,15 +7,14 @@ import {
 	realpathSync,
 	statSync,
 } from "node:fs";
-import { basename, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
+import { basename, join, posix, relative, resolve, sep } from "node:path";
+import { parseNote } from "@rackrot/pi-core/frontmatter";
+import { inside, walkMarkdown } from "@rackrot/pi-core/fs";
+import { commitPaths, git, gitConfig, gitInit, isRepoRoot } from "@rackrot/pi-core/git";
 import type { MemoryConfig } from "./config.ts";
-import { commitPaths, git, gitConfig, gitInit, isRepoRoot } from "./git.ts";
-import { parseNote, safeName } from "./note.ts";
+import { safeName } from "./note.ts";
 
 export type ConfiguredConfig = MemoryConfig & { root: string };
-
-/** Directories never indexed or walked. */
-const SKIP_DIRS = new Set([".obsidian", ".git", ".trash", "node_modules"]);
 
 const GITIGNORE = [
 	".obsidian/workspace*.json",
@@ -25,12 +24,6 @@ const GITIGNORE = [
 	".DS_Store",
 ];
 const GITATTRIBUTES = ["* text=auto eol=lf", "*.md text eol=lf"];
-
-/** True when `child` is `parent` or inside it. */
-export function inside(parent: string, child: string): boolean {
-	const r = relative(parent, child);
-	return r === "" || (r !== ".." && !r.startsWith(`..${sep}`) && !isAbsolute(r));
-}
 
 const toPosix = (p: string) => p.split(sep).join("/");
 
@@ -86,21 +79,26 @@ export function guardReason(cfg: ConfiguredConfig, abs: string): string | undefi
 		return "memory vault: the archive is read-only; use memory_archive to archive notes";
 }
 
-/** Vault-relative paths of every .md file under `dir` (relative to `root`), skipping tool folders. */
-export function walkMarkdown(root: string, dir = ""): string[] {
-	const out: string[] = [];
-	const visit = (rel: string) => {
-		const abs = join(root, rel);
-		if (!existsSync(abs)) return;
-		for (const e of readdirSync(abs, { withFileTypes: true })) {
-			const child = rel ? `${rel}/${e.name}` : e.name;
-			if (e.isDirectory()) {
-				if (!SKIP_DIRS.has(e.name)) visit(child);
-			} else if (e.isFile() && e.name.endsWith(".md")) out.push(child);
-		}
-	};
-	visit(dir);
+/** Note paths by title (file name without `.md`) over the whole vault, for resolving `[[Title]]` links. */
+export function titleIndex(root: string): Map<string, string[]> {
+	const out = new Map<string, string[]>();
+	for (const p of walkMarkdown(root)) {
+		const t = posix.basename(p, ".md");
+		out.set(t, [...(out.get(t) ?? []), p]);
+	}
 	return out;
+}
+
+/** Of the notes sharing a title, the one in the folder closest to `fromRel`. */
+export function nearest(paths: string[] | undefined, fromRel: string): string | undefined {
+	const here = fromRel.split("/");
+	const score = (p: string) => {
+		const parts = p.split("/");
+		let n = 0;
+		while (n < parts.length - 1 && parts[n] === here[n]) n++;
+		return n;
+	};
+	return [...(paths ?? [])].sort((a, b) => score(b) - score(a) || a.localeCompare(b))[0];
 }
 
 export interface ProjectInfo {

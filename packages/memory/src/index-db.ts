@@ -1,6 +1,8 @@
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { hashText, parseNote } from "@rackrot/pi-core/frontmatter";
+import { walkMarkdown } from "@rackrot/pi-core/fs";
 import {
 	type Embedder,
 	ftsQuery,
@@ -9,8 +11,7 @@ import {
 	type Reranker,
 	toBlob,
 } from "@rackrot/pi-core/retrieval";
-import { hashText, normalizeTags, parseNote, supersededBy } from "./note.ts";
-import { walkMarkdown } from "./vault.ts";
+import { normalizeTags, supersededBy } from "./note.ts";
 
 export interface NoteRow {
 	id: number;

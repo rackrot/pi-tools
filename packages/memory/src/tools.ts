@@ -1,7 +1,16 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { writeAtomic } from "@rackrot/pi-core/atomic";
 import { createDecider, type Decider } from "@rackrot/pi-core/decision";
+import {
+	findSecret,
+	hashText,
+	parseNote,
+	serializeNote,
+	setField,
+} from "@rackrot/pi-core/frontmatter";
+import { isReservedName } from "@rackrot/pi-core/fs";
 import {
 	createEmbedder,
 	createReranker,
@@ -11,40 +20,39 @@ import {
 } from "@rackrot/pi-core/retrieval";
 import { record, type UsageCtx } from "@rackrot/pi-core/usage";
 import { Type } from "typebox";
-import { writeAtomic } from "./atomic.ts";
 import { checkWrite, filterRelevant } from "./decide.ts";
 import { GitSync, type SyncOptions } from "./git.ts";
 import { embedPending, searchNotes, VaultIndex } from "./index-db.ts";
 import {
 	DUPLICATE_THRESHOLD,
-	findSecret,
-	hashText,
+	handoffState,
 	IMPORTANCE_GUIDE,
 	LIFECYCLES,
 	type Lifecycle,
+	linkTo,
 	type NoteType,
 	normalizeExtraTags,
 	normalizeTags,
-	parseNote,
+	relPath,
 	safeName,
-	serializeNote,
-	setField,
 	similarity,
 	TYPES,
 } from "./note.ts";
-import { emptyIndex, refreshIndex } from "./overview.ts";
+import { emptyIndex, refreshFolderIndexes, refreshIndex } from "./overview.ts";
 import { recordUse } from "./usage.ts";
 import {
 	agentRel,
 	archiveRel,
 	type ConfiguredConfig,
 	isSharedTier,
+	nearest,
 	type ProjectInfo,
 	projectRel,
 	resolveInVault,
 	resolveProject,
 	type Tier,
 	tierDir,
+	titleIndex,
 } from "./vault.ts";
 
 export type Scope = Tier;
@@ -277,9 +285,11 @@ function ensureOverview(m: Memory) {
 
 /** The note's file name and vault-relative path. */
 export function noteTarget(m: Memory, p: WriteParams) {
-	const name = p.type === "overview" ? "Overview" : safeName(p.title);
+	let name = p.type === "overview" ? "Overview" : safeName(p.title);
 	if (!name)
 		throw new Error("title is empty after removing characters that are not allowed in file names");
+	// OKF reserves index.md and log.md for generated files.
+	if (isReservedName(name)) name = `${name} (note)`;
 	const dir = tierDir(m.cfg, p.scope, m.project.slug);
 	return {
 		name,
@@ -291,12 +301,12 @@ export function noteTarget(m: Memory, p: WriteParams) {
 	};
 }
 
-/** Marks an existing agent note as replaced by the note titled `by`; it stays searchable. */
-export function markSuperseded(m: Memory, o: { abs: string; rel: string }, by: string) {
+/** Marks an existing agent note as deprecated and replaced by the note at `byRel`; it stays searchable. */
+export function markSuperseded(m: Memory, o: { abs: string; rel: string }, byRel: string) {
 	const next = setField(
-		setField(readFileSync(o.abs, "utf8"), "status", "superseded"),
+		setField(readFileSync(o.abs, "utf8"), "status", "deprecated"),
 		"superseded_by",
-		JSON.stringify(`[[${by}]]`),
+		JSON.stringify(relPath(o.rel, byRel)),
 	);
 	writeAtomic(o.abs, next);
 	if (m.hashes.has(o.rel)) m.hashes.set(o.rel, hashText(next));
@@ -310,7 +320,7 @@ export function markSuperseded(m: Memory, o: { abs: string; rel: string }, by: s
 export function memoryWrite(m: Memory, p: WriteParams): string {
 	if (p.type === "overview" && p.scope !== "project")
 		throw new Error("overview notes belong to the project scope");
-	const { name, rel } = noteTarget(m, p);
+	const { rel } = noteTarget(m, p);
 	const { abs } = resolveInVault(m.cfg, rel, true);
 
 	const secret = findSecret(`${p.title}\n${p.body}`);
@@ -367,7 +377,7 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 			);
 		return r;
 	});
-	if (old.length) fm.supersedes = old.map((o) => `[[${posix.basename(o.rel, ".md")}]]`);
+	if (old.length) fm.supersedes = old.map((o) => relPath(rel, o.rel));
 	if (m.sessionId) fm.session = m.sessionId;
 	if (p.pin !== undefined) fm.pin = p.pin;
 	if (p.importance !== undefined) fm.importance = p.importance;
@@ -383,12 +393,28 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 		else delete fm.extra_tags;
 	}
 	if (p.lifecycle) fm.lifecycle = p.lifecycle;
-	const status = p.status ?? (p.type === "handoff" && !fm.status ? "open" : undefined);
-	if (status) fm.status = status;
+	const status = p.status ?? (p.type === "handoff" && !handoffState(fm) ? "open" : undefined);
+	if (status) {
+		fm["x-pi-status"] = status;
+		if (fm.status === "open" || fm.status === "done") delete fm.status;
+	}
 
 	let body = p.body.trim();
-	const missing = (p.links ?? []).filter((l) => !body.includes(`[[${l}]]`));
-	if (missing.length) body += `\n\nRelated: ${missing.map((l) => `[[${l}]]`).join(" ")}`;
+	if (!existsSync(abs)) {
+		const first = body.split("\n").find((l) => l.trim() && !/^(#|<!--)/.test(l.trim()));
+		if (first) fm.description = first.replace(/\s+/g, " ").trim().slice(0, 160);
+	}
+	if (p.links?.length) {
+		const titles = titleIndex(m.cfg.root);
+		const links = p.links.map((l) => {
+			const to = nearest(titles.get(l), rel) ?? posix.join(posix.dirname(rel), `${l}.md`);
+			return { l, link: linkTo(rel, to, l), path: relPath(rel, to) };
+		});
+		const missing = links.filter(
+			(x) => !body.includes(`[[${x.l}]]`) && !body.includes(`](${x.path})`),
+		);
+		if (missing.length) body += `\n\nRelated: ${missing.map((x) => x.link).join(" ")}`;
+	}
 
 	if (p.scope === "project") ensureOverview(m);
 	mkdirSync(dirname(abs), { recursive: true });
@@ -404,8 +430,9 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 	m.hashes.set(rel, hashText(text));
 	m.index.indexFile(rel);
 	m.sync.mark(rel, label(m, p.scope));
-	for (const o of old) markSuperseded(m, o, name);
+	for (const o of old) markSuperseded(m, o, rel);
 	if (p.scope === "project" || old.length) refreshIndex(m);
+	if (p.scope !== "project") refreshFolderIndexes(m, [tierDir(m.cfg, p.scope, m.project.slug)]);
 	kickEmbeddings(m);
 	return `Wrote ${rel}${old.length ? `; marked superseded: ${old.map((o) => o.rel).join(", ")}` : ""}`;
 }
@@ -435,6 +462,7 @@ export function archiveNote(m: Memory, path: string) {
 	m.sync.mark(rel, l);
 	m.sync.mark(dest, l, true);
 	if (l === m.project.slug) refreshIndex(m);
+	else refreshFolderIndexes(m, [tierDir(m.cfg, "global", ""), tierDir(m.cfg, "user", "")]);
 	return { rel, dest };
 }
 
@@ -498,7 +526,10 @@ export function registerTools(pi: ExtensionAPI, get: (cwd: string) => Promise<Me
 				TYPES.map((t) => Type.Literal(t)),
 				{ description: "Kind of note" },
 			),
-			body: Type.String({ description: "Markdown body; link related notes with [[wikilinks]]" }),
+			body: Type.String({
+				description:
+					"Markdown body; link related notes with relative markdown links like [Title](../decisions/Title.md), spaces as %20",
+			}),
 			scope: Type.Union([Type.Literal("project"), Type.Literal("user"), Type.Literal("global")], {
 				description:
 					"project: this repo; user: the user's preferences; global: tools and environment facts",

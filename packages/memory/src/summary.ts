@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { writeAtomic } from "./atomic.ts";
-import { findSecret, hashText, parseNote, setField } from "./note.ts";
+import { writeAtomic } from "@rackrot/pi-core/atomic";
+import { findSecret, hashText, parseNote, setField } from "@rackrot/pi-core/frontmatter";
+import { walkMarkdown } from "@rackrot/pi-core/fs";
+import { linkTo } from "./note.ts";
 import { INDEX_END, INDEX_START, splitIndex, summary } from "./overview.ts";
 import type { Memory } from "./tools.ts";
-import { projectRel, walkMarkdown } from "./vault.ts";
+import { projectRel } from "./vault.ts";
 
 const BODY_CHARS = 1500;
 const BODIES_TOTAL = 12000;
@@ -16,7 +18,7 @@ export const SYSTEM = [
 	"Write 5-12 terse, factual lines: what the project is, current state, key decisions, open work.",
 	"Keep the existing human-written statements unless newer notes contradict them.",
 	"Never invent facts that are not in the notes. Never include secrets, tokens or credentials.",
-	"Refer to notes with wikilinks like [[Title]]. Keep the existing first-line '# Title' heading.",
+	"Refer to notes with relative markdown links like [Title](Decisions/Title.md), as the note list gives them. Keep the existing first-line '# Title' heading.",
 	"Reply with the new prose only: no frontmatter, no code fence, no index, no HTML comments.",
 ].join("\n");
 
@@ -69,16 +71,16 @@ export async function summarizeProject(
 
 	const since = typeof fm.summarized === "string" ? fm.summarized : "";
 	const list: string[] = [];
-	const changed: { updated: string; title: string; body: string }[] = [];
+	const changed: { updated: string; title: string; path: string; body: string }[] = [];
 	for (const path of walkMarkdown(m.cfg.root, dir)) {
 		if (path === rel) continue;
 		const note = parseNote(readFileSync(join(m.cfg.root, path), "utf8"));
 		const title = posix.basename(path, ".md");
 		const updated = String(note.fm.updated ?? "");
 		list.push(
-			`- [[${title}]] (${note.fm.type ?? "note"}, updated ${updated || "?"}) ${summary(note.fm, note.body)}`,
+			`- ${linkTo(rel, path, title)} (${note.fm.type ?? "note"}, updated ${updated || "?"}) ${summary(note.fm, note.body)}`,
 		);
-		if (updated > since) changed.push({ updated, title, body: note.body.trim() });
+		if (updated > since) changed.push({ updated, title, path, body: note.body.trim() });
 	}
 	let room = BODIES_TOTAL;
 	const bodies: string[] = [];
@@ -86,7 +88,7 @@ export async function summarizeProject(
 		if (room <= 0) break;
 		const text = n.body.slice(0, Math.min(BODY_CHARS, room));
 		room -= text.length;
-		bodies.push(`### [[${n.title}]]\n${text}`);
+		bodies.push(`### ${linkTo(rel, n.path, n.title)}\n${text}`);
 	}
 	const prose = splitIndex(body).prose;
 	const prompt = [

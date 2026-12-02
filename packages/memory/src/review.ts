@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { basename, dirname, join, posix } from "node:path";
-import { writeAtomic } from "./atomic.ts";
+import { writeAtomic } from "@rackrot/pi-core/atomic";
+import { hashText } from "@rackrot/pi-core/frontmatter";
+import { walkMarkdown } from "@rackrot/pi-core/fs";
 import {
 	acquireLease,
 	applyPromote,
@@ -22,10 +24,9 @@ import {
 	setStatus,
 	touchLease,
 } from "./consolidate.ts";
-import { hashText } from "./note.ts";
 import type { Summarize } from "./summary.ts";
 import { archiveNote, type Memory } from "./tools.ts";
-import { tierDir, walkMarkdown } from "./vault.ts";
+import { tierDir } from "./vault.ts";
 
 export interface ReviewUi {
 	select(title: string, options: string[]): Promise<string | undefined>;
@@ -42,7 +43,7 @@ interface Entry {
 	migrated?: string;
 }
 
-const MIGRATION = /^- \[ \] re-tier\? \[\[(.+?)\]\]/;
+const MIGRATION = /^- \[ \] re-tier\? (?:\[\[(.+?)\]\]|\[(.+?)\]\()/;
 const MARK = /\s<!-- consolidate: \{.*\} -->$/;
 const plain = (line: string) =>
 	line
@@ -61,7 +62,8 @@ function collect(m: Memory): Entry[] {
 	for (const rel of walkMarkdown(m.cfg.root, inbox.slice(0, -1)))
 		if (posix.basename(rel).startsWith("Migration "))
 			for (const line of readFileSync(join(m.cfg.root, rel), "utf8").split("\n")) {
-				const migrated = MIGRATION.exec(line)?.[1];
+				const hit = MIGRATION.exec(line);
+				const migrated = hit?.[1] ?? hit?.[2];
 				if (migrated) out.push({ rel, line, text: plain(line), migrated });
 			}
 	return out;

@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join, posix } from "node:path";
-import { writeAtomic } from "./atomic.ts";
+import { writeAtomic } from "@rackrot/pi-core/atomic";
 import type { Memory } from "./tools.ts";
 import { agentRel, archiveRel } from "./vault.ts";
 

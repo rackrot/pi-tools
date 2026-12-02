@@ -1,10 +1,12 @@
 import { readFileSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
+import { type ParsedNote, parseNote } from "@rackrot/pi-core/frontmatter";
+import { walkMarkdown } from "@rackrot/pi-core/fs";
 import { effectiveImportance, lastUsed } from "./lifecycle.ts";
-import { type ParsedNote, parseNote, supersededBy } from "./note.ts";
+import { handoffState, supersededBy } from "./note.ts";
 import { splitIndex } from "./overview.ts";
 import type { Memory } from "./tools.ts";
-import { agentRel, isSharedTier, projectRel, tierDir, walkMarkdown } from "./vault.ts";
+import { agentRel, isSharedTier, projectRel, tierDir } from "./vault.ts";
 
 const HINT =
 	"Long-term memory is available (memory_search, memory_read, memory_write, memory_archive, memory_sync). Search before writing, read before updating, never store secrets.";
@@ -64,7 +66,7 @@ export function buildInjection(m: Memory): string {
 	if (overview) {
 		// Prose first, index last, so the cap cuts the index first. A bare stub is not worth the tokens.
 		const { prose, index } = splitIndex(overview.body);
-		if (prose.replace(/^#.*$/gm, "").trim() || index.includes("- [["))
+		if (prose.replace(/^#.*$/gm, "").trim() || index.includes("- ["))
 			add(
 				`## Project overview (${overview.path})\n${prose}${index ? `\n\n${index}` : ""}`,
 				OVERVIEW_CHARS,
@@ -72,7 +74,8 @@ export function buildInjection(m: Memory): string {
 	}
 
 	const handoffs = notes.filter(
-		(n) => n.path.startsWith(`${mine}Handoffs/`) && n.fm.status === "open" && !supersededBy(n.fm),
+		(n) =>
+			n.path.startsWith(`${mine}Handoffs/`) && handoffState(n.fm) === "open" && !supersededBy(n.fm),
 	);
 	if (handoffs.length)
 		add(

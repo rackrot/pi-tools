@@ -1,12 +1,22 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
-import { writeAtomic } from "./atomic.ts";
+import { writeAtomic } from "@rackrot/pi-core/atomic";
+import {
+	hashText,
+	mapFrontmatter,
+	parseNote,
+	serializeNote,
+	setField,
+} from "@rackrot/pi-core/frontmatter";
+import { walkMarkdown } from "@rackrot/pi-core/fs";
 import { acquireLease, readVaultState, releaseLease, writeVaultState } from "./consolidate.ts";
-import { hashText, parseNote, serializeNote } from "./note.ts";
+import { linkTo, relPath } from "./note.ts";
+import { refreshAllIndexes } from "./overview.ts";
 import type { Memory } from "./tools.ts";
-import { agentRel, isSharedTier, type Tier, tierDir, walkMarkdown } from "./vault.ts";
+import { agentRel, isSharedTier, nearest, type Tier, tierDir, titleIndex } from "./vault.ts";
 
 const LAYOUT = 2;
+const LINKS_LAYOUT = 3;
 const QUESTION =
 	"Is the note a preference about how the user wants work done (as opposed to a fact about tools or the environment)?";
 
@@ -18,13 +28,20 @@ const QUESTION =
  * listed in `Global/Inbox/Migration <date>.md` as a plain checklist.
  */
 export async function migrateLayout(m: Memory): Promise<string> {
-	const done = "layout is already version 2";
-	if (readVaultState(m).layoutVersion === LAYOUT) return done;
+	const first = await migrateTiers(m);
+	return `${first}; ${await migrateLinks(m)}`;
+}
+
+const layoutVersion = (m: Memory) => Number(readVaultState(m).layoutVersion) || 0;
+
+async function migrateTiers(m: Memory): Promise<string> {
+	const done = "layout is already version 2 or later";
+	if (layoutVersion(m) >= LAYOUT) return done;
 	const holder = `${process.pid}:migrate`;
 	if (!acquireLease(m, holder)) return "another run holds the lease; migration will retry later";
 	try {
 		await m.sync.pull();
-		if (readVaultState(m).layoutVersion === LAYOUT) return done;
+		if (layoutVersion(m) >= LAYOUT) return done;
 		const global = `${tierDir(m.cfg, "global", m.project.slug)}/`;
 		const user = `${tierDir(m.cfg, "user", m.project.slug)}/`;
 		const loose = walkMarkdown(m.cfg.root, agentRel(m.cfg)).filter(
@@ -67,7 +84,9 @@ export async function migrateLayout(m: Memory): Promise<string> {
 			m.sync.mark(to, "migrate", true);
 			if (tier === "user") toUser++;
 			if (reason)
-				flagged.push(`- [ ] re-tier? [[${posix.basename(to, ".md")}]] (now Global): ${reason}`);
+				flagged.push(
+					`- [ ] re-tier? ${linkTo(posix.join(global, "Inbox", "x.md"), to, posix.basename(to, ".md"))} (now Global): ${reason}`,
+				);
 		}
 		const now = new Date().toISOString();
 		if (flagged.length) {
@@ -91,6 +110,87 @@ export async function migrateLayout(m: Memory): Promise<string> {
 		await m.sync.commit("migrate memory layout v2");
 		m.index.sync();
 		return `migrated ${loose.length} notes (${toUser} to User, ${loose.length - toUser} to Global, ${flagged.length} flagged)`;
+	} finally {
+		releaseLease(m, holder);
+	}
+}
+
+const WIKILINK = /(?<!!)\[\[([^\]|#\n]+?)(?:#([^\]|\n]*))?(?:\|([^\]\n]*))?\]\]/g;
+
+/** `[[Title|alias]]` links of a note body as relative markdown links; those that resolve to no note stay as written. */
+function rewriteWikilinks(text: string, fromRel: string, titles: Map<string, string[]>): string {
+	return text.replace(WIKILINK, (all, title: string, heading?: string, alias?: string) => {
+		const to = nearest(titles.get(title.trim()), fromRel);
+		if (!to) return all;
+		const link = linkTo(fromRel, to, alias?.trim() || title.trim());
+		return heading ? `${link.slice(0, -1)}#${encodeURIComponent(heading.trim())})` : link;
+	});
+}
+
+/** One note, migrated to layout 3: links, `superseded_by`/`supersedes`, and the lifecycle and handoff `status` values. */
+function migrateNoteText(text: string, rel: string, titles: Map<string, string[]>): string {
+	const { fm } = parseNote(text);
+	let next = text;
+	const by = fm.superseded_by;
+	const target = (ref: string) => {
+		const t = /^\[\[([^\]|#]+?)(?:[|#].*)?\]\]$/.exec(ref.trim())?.[1];
+		const to = t && nearest(titles.get(t.trim()), rel);
+		return to ? JSON.stringify(relPath(rel, to)) : undefined;
+	};
+	const byPath = typeof by === "string" ? target(by) : undefined;
+	if (byPath) next = setField(next, "superseded_by", byPath);
+	if (fm.status === "superseded") next = setField(next, "status", "deprecated");
+	next = mapFrontmatter(next, (f) => {
+		let key = "";
+		const lines = f.split(/\r?\n/).flatMap((line) => {
+			const k = /^([\w-]+):/.exec(line)?.[1];
+			if (k) key = k;
+			const item = /^(\s+-\s*)(["'])(\[\[.*\]\])\2\s*$/.exec(line);
+			if (key === "supersedes" && item)
+				return `${item[1]}${target(item[3]) ?? item[2] + item[3] + item[2]}`;
+			if (/^status:\s*(open|done)\s*$/.test(line))
+				return "x-pi-status" in fm ? [] : line.replace(/^status:/, "x-pi-status:");
+			return line;
+		});
+		return lines.join("\n");
+	});
+	const head = next.length - parseNote(next).body.length;
+	return next.slice(0, head) + rewriteWikilinks(next.slice(head), rel, titles);
+}
+
+/**
+ * Layout 3 (Open Knowledge Format): rewrites `[[Title]]` links in agent notes (body, `superseded_by`,
+ * `supersedes`) to relative markdown links, `status: superseded` to `deprecated` and a handoff's
+ * `status: open|done` to `x-pi-status`, then regenerates the folder indexes. Only files under the agent
+ * folder change; a link to no known note stays as written. Same gating and lease as the layout 2 move.
+ */
+async function migrateLinks(m: Memory): Promise<string> {
+	const done = "layout is already version 3";
+	if (layoutVersion(m) >= LINKS_LAYOUT) return done;
+	const holder = `${process.pid}:migrate`;
+	if (!acquireLease(m, holder))
+		return "another run holds the lease; link migration will retry later";
+	try {
+		await m.sync.pull();
+		if (layoutVersion(m) >= LINKS_LAYOUT) return done;
+		const titles = titleIndex(m.cfg.root);
+		let changed = 0;
+		for (const rel of walkMarkdown(m.cfg.root, agentRel(m.cfg))) {
+			const abs = join(m.cfg.root, rel);
+			const old = readFileSync(abs, "utf8");
+			const next = migrateNoteText(old, rel, titles);
+			if (next === old) continue;
+			writeAtomic(abs, next, hashText(old));
+			if (m.hashes.has(rel)) m.hashes.set(rel, hashText(next));
+			m.index.indexFile(rel);
+			m.sync.mark(rel, "migrate");
+			changed++;
+		}
+		refreshAllIndexes(m);
+		writeVaultState(m, { layoutVersion: LINKS_LAYOUT }, "migrate");
+		await m.sync.commit("migrate memory layout v3");
+		m.index.sync();
+		return `rewrote links in ${changed} notes`;
 	} finally {
 		releaseLease(m, holder);
 	}

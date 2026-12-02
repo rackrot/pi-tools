@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join, posix } from "node:path";
-import { writeAtomic } from "./atomic.ts";
-import { findSecret, hashText, serializeNote } from "./note.ts";
+import { writeAtomic } from "@rackrot/pi-core/atomic";
+import { findSecret, hashText, serializeNote } from "@rackrot/pi-core/frontmatter";
 import { refreshIndex } from "./overview.ts";
 import { type Summarize, withinLength } from "./summary.ts";
 import type { Memory } from "./tools.ts";

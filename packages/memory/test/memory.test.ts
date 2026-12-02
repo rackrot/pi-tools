@@ -11,10 +11,12 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import { test } from "node:test";
+import { writeAtomic } from "@rackrot/pi-core/atomic";
 import type { Decider } from "@rackrot/pi-core/decision";
-import { writeAtomic } from "../src/atomic.ts";
+import { findSecret, hashText, parseNote, serializeNote } from "@rackrot/pi-core/frontmatter";
+import { walkMarkdown } from "@rackrot/pi-core/fs";
 import { captureNotes } from "../src/capture.ts";
 import { loadConfig } from "../src/config.ts";
 import {
@@ -25,6 +27,7 @@ import {
 	approveDeleteBatch,
 	consolidateDue,
 	isFullRun,
+	readVaultState,
 	runConsolidate,
 	writeVaultState,
 } from "../src/consolidate.ts";
@@ -33,14 +36,7 @@ import { digestSession } from "../src/digest.ts";
 import { GitSync } from "../src/git.ts";
 import { buildInjection, injectionFor, resetInjection } from "../src/inject.ts";
 import { migrateLayout } from "../src/migrate.ts";
-import {
-	findSecret,
-	hashText,
-	importance,
-	normalizeTags,
-	parseNote,
-	serializeNote,
-} from "../src/note.ts";
+import { handoffState, importance, normalizeTags, supersededBy } from "../src/note.ts";
 import { INDEX_END, INDEX_START } from "../src/overview.ts";
 import { pendingReview, runReview } from "../src/review.ts";
 import { summarizeProject } from "../src/summary.ts";
@@ -55,7 +51,7 @@ import {
 	type WriteParams,
 } from "../src/tools.ts";
 import { readUses } from "../src/usage.ts";
-import { type ConfiguredConfig, nextSteps, setupVault } from "../src/vault.ts";
+import { type ConfiguredConfig, nextSteps, projectRel, setupVault } from "../src/vault.ts";
 
 const sh = (cwd: string, ...args: string[]) =>
 	execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
@@ -116,7 +112,7 @@ test("write indexes the note and commits only the paths it wrote", async () => {
 	);
 	assert.equal(
 		sh(root, "show", "--name-only", "--format=%s", "HEAD~1").trim(),
-		"memory(global): add Deploy uses blue green\n\nAgent/Global/Deploy uses blue green.md",
+		"memory(global): add Deploy uses blue green\n\nAgent/Global/Deploy uses blue green.md\nAgent/Global/index.md\nAgent/index.md",
 	);
 	const status = sh(root, "status", "--porcelain");
 	assert.match(status, /M human\.md/);
@@ -153,9 +149,12 @@ test("migration sorts loose agent notes into tiers, flags uncertain ones, and ru
 		join(root, "Agent", "Global", "Inbox", `Migration ${new Date().toISOString().slice(0, 10)}.md`),
 		"utf8",
 	);
-	assert.match(review, /re-tier\? \[\[Odd\]\]/);
+	assert.match(review, /re-tier\? \[Odd\]\(/);
 	assert.ok(!review.includes("Uses make") && !review.includes("Likes tabs"));
-	assert.equal(sh(root, "log", "-1", "--format=%s"), "migrate memory layout v2\n");
+	assert.equal(
+		sh(root, "log", "-2", "--format=%s"),
+		"migrate memory layout v3\nmigrate memory layout v2\n",
+	);
 
 	const head = sh(root, "rev-parse", "HEAD");
 	await migrateLayout(m);
@@ -179,7 +178,7 @@ test("migration without a decision model puts every loose note in Global and fla
 			),
 			"utf8",
 		),
-		/re-tier\? \[\[Likes tabs\]\]/,
+		/re-tier\? \[Likes tabs\]\(/,
 	);
 });
 
@@ -417,7 +416,7 @@ test("project Overview index follows writes and archives, keeps prose, and commi
 	assert.match(subject(), /^memory\(.+\): add Use pnpm$/);
 	assert.match(
 		readFileSync(overview, "utf8"),
-		/### Decisions\n- \[\[Use pnpm\]\] — Package manager is pnpm\./,
+		/### Decisions\n- \[Use pnpm\]\(Decisions\/Use%20pnpm\.md\) — Package manager is pnpm\./,
 	);
 
 	// The agent writes prose above the block; the next index rebuild must neither refuse nor drop it.
@@ -438,7 +437,7 @@ test("project Overview index follows writes and archives, keeps prose, and commi
 	await m.sync.commit();
 	let file = readFileSync(overview, "utf8");
 	assert.match(file, /Hand-written summary\.\n\n<!-- memory:index:start -->/);
-	assert.match(file, /### Other\n- \[\[Release flow\]\]/);
+	assert.match(file, /### Other\n- \[Release flow\]\(/);
 	assert.match(subject(), /add Release flow; update Use pnpm/);
 
 	memoryArchive(m, `Agent/Projects/${m.project.slug}/Decisions/Use pnpm.md`);
@@ -820,8 +819,8 @@ test("two sessions on one vault: both commit their own notes, the index lists bo
 		join(root, "Agent", "Projects", a.project.slug, "Overview.md"),
 		"utf8",
 	);
-	assert.match(overview, /\[\[Alpha\]\]/);
-	assert.match(overview, /\[\[Beta\]\]/);
+	assert.match(overview, /\[Alpha\]\(/);
+	assert.match(overview, /\[Beta\]\(/);
 });
 
 test("writeAtomic refuses to create over an existing note or update one that changed", () => {
@@ -920,11 +919,11 @@ test("consolidate applies outdated verdicts above autoThreshold and lists the re
 	};
 	await runConsolidate(m, [m.project.slug]);
 
-	assert.match(readFileSync(join(project(m), "Deploy A.md"), "utf8"), /status: superseded/);
+	assert.match(readFileSync(join(project(m), "Deploy A.md"), "utf8"), /status: deprecated/);
 	assert.doesNotMatch(readFileSync(join(project(m), "Deploy B.md"), "utf8"), /superseded/);
 	const review = readdirSync(join(project(m), "Inbox")).find((f) => f.startsWith("Consolidation "));
 	assert.ok(review);
-	assert.match(readFileSync(join(project(m), "Inbox", review), "utf8"), /\[\[Deploy B\]\]/);
+	assert.match(readFileSync(join(project(m), "Inbox", review), "utf8"), /\[Deploy B\]\(/);
 	const log = changeLog(m);
 	assert.ok(log.some((e) => e.action === "supersede" && e.applied));
 	assert.ok(log.some((e) => e.action === "queue-review" && !e.applied));
@@ -1018,13 +1017,13 @@ test("validator confirms a queued verdict, which is applied through the first-pa
 	await runConsolidate(m, [m.project.slug], {
 		validate: async () => JSON.stringify({ verdict: "act", reason: "the new note replaces it" }),
 	});
-	assert.match(readFileSync(join(project(m), "Deploy old.md"), "utf8"), /status: superseded/);
+	assert.match(readFileSync(join(project(m), "Deploy old.md"), "utf8"), /status: deprecated/);
 	const log = changeLog(m);
 	assert.ok(log.some((e) => e.action === "supersede" && e.applied));
 	const v = log.find((e) => e.action === "validate" && e.notes[0].endsWith("Deploy old.md"));
 	assert.equal(v?.result, "act");
 	assert.equal(v?.applied, true);
-	assert.match(reviewText(m), /- \[x\] \*\*outdated\*\* \[\[Deploy old\]\].*"status":"done"/);
+	assert.match(reviewText(m), /- \[x\] \*\*outdated\*\* \[Deploy old\]\(.*"status":"done"/);
 });
 
 test("validator rejection is final, and a verdict whose note changed expires without a model call", async () => {
@@ -1150,7 +1149,7 @@ test("an incremental run asks the model only about changed or used notes and the
 	assert.ok(review);
 	assert.match(
 		readFileSync(join(user, "Inbox", review), "utf8"),
-		/\[\[Pref A\]\].*only changed after review/,
+		/\[Pref A\]\(.*only changed after review/,
 	);
 });
 
@@ -1233,8 +1232,8 @@ test("usage promotes importance, lists 4+ and tier moves, and an approved tier m
 
 	const inbox = join(project(m), "Inbox");
 	const review = readFileSync(join(inbox, readdirSync(inbox)[0]), "utf8");
-	assert.match(review, /\*\*promote\*\* \[\[Mid\]\]/);
-	assert.doesNotMatch(review, /\[\[Low\]\]/);
+	assert.match(review, /\*\*promote\*\* \[Mid\]\(/);
+	assert.doesNotMatch(review, /\[Low\]\(/);
 	const line = review.split("\n").find((l) => l.includes("**tier-move**")) ?? "";
 	const item = JSON.parse(/<!-- consolidate: (\{.*\}) -->/.exec(line)?.[1] ?? "");
 	assert.equal(item.to, "Agent/User/Shared.md");
@@ -1258,7 +1257,7 @@ test("small notes sharing a tag become one topic note and the originals are supe
 	assert.match(topic, /topic: deploy/);
 	assert.match(topic, /importance: 3/);
 	for (const n of ["Note A", "Note B", "Note C"])
-		assert.match(readFileSync(join(project(m), `${n}.md`), "utf8"), /status: superseded/);
+		assert.match(readFileSync(join(project(m), `${n}.md`), "utf8"), /status: deprecated/);
 });
 
 test("a cluster with a rule is staged for review, and approving it writes the topic note", async () => {
@@ -1279,7 +1278,7 @@ test("a cluster with a rule is staged for review, and approving it writes the to
 
 	applyTopicMerge(m, item);
 	assert.match(readFileSync(join(project(m), "Deploy topic.md"), "utf8"), /topic: deploy/);
-	assert.match(readFileSync(join(project(m), "Note B.md"), "utf8"), /status: superseded/);
+	assert.match(readFileSync(join(project(m), "Note B.md"), "utf8"), /status: deprecated/);
 	assert.ok(!existsSync(join(inbox, "Deploy topic.md")));
 });
 
@@ -1372,8 +1371,8 @@ test("a rejected delete batch is not proposed again, only new notes are", async 
 		.join("\n");
 	const pending = text.split("\n").filter((l) => l.includes('"status":"pending"'));
 	assert.equal(pending.length, 1);
-	assert.match(pending[0], /\[\[Other\]\]/);
-	assert.doesNotMatch(pending[0], /\[\[Keep\]\]/);
+	assert.match(pending[0], /\[Other\]\(/);
+	assert.doesNotMatch(pending[0], /\[Keep\]\(/);
 	assert.ok(existsSync(join(archive, "Keep.md")));
 });
 
@@ -1393,7 +1392,7 @@ test("topic merge runs before pairwise judging, and items whose notes changed ex
 	await runConsolidate(m, [m.project.slug], { call });
 	assert.ok(existsSync(join(project(m), "Deploy topic.md")));
 	for (const n of ["A", "B", "C"])
-		assert.match(readFileSync(join(project(m), `Deploy ${n}.md`), "utf8"), /status: superseded/);
+		assert.match(readFileSync(join(project(m), `Deploy ${n}.md`), "utf8"), /status: deprecated/);
 	assert.ok(!existsSync(join(project(m), "Inbox", "Deploy topic.md")));
 
 	m.decider = undefined;
@@ -1469,4 +1468,90 @@ test("tagging a note before items are queued leaves its promote item pending and
 	applyPromote(m, mark(after.split("\n").find((l) => l.includes("**promote**")) ?? ""));
 	assert.match(readFileSync(file, "utf8"), /importance: 3/);
 	assert.match(readFileSync(file, "utf8"), /tags:/);
+});
+
+const fmOf = (root: string, rel: string) => parseNote(readFileSync(join(root, rel), "utf8")).fm;
+
+test("layout 3 migration rewrites wikilinks and statuses in agent notes only, and runs once", async () => {
+	const { m, root } = await setup();
+	const put = (rel: string, text: string) => {
+		mkdirSync(dirname(join(root, rel)), { recursive: true });
+		writeFileSync(join(root, rel), text);
+	};
+	put(
+		"Agent/Global/New plan.md",
+		"---\ntype: decision\n---\nSee [[Old plan|the old one]] and [[Ghost]].\n",
+	);
+	put(
+		"Agent/Global/Old plan.md",
+		'---\ntype: decision\nstatus: superseded\nsuperseded_by: "[[New plan]]"\nsupersedes:\n  - "[[New plan]]"\n---\nOld.\n',
+	);
+	put(
+		"Agent/Projects/p/Handoffs/Todo.md",
+		"---\ntype: handoff\nstatus: open\n---\nDo it. [[New plan#Why]]\n",
+	);
+	put("notes/mine.md", "# mine\n\n[[New plan]]\n");
+	const human = readFileSync(join(root, "notes/mine.md"), "utf8");
+
+	await migrateLayout(m);
+	assert.equal(readVaultState(m).layoutVersion, 3);
+	const text = (rel: string) => readFileSync(join(root, rel), "utf8");
+	assert.equal(text("notes/mine.md"), human);
+	assert.match(text("Agent/Global/New plan.md"), /\[the old one\]\(Old%20plan\.md\)/);
+	assert.match(text("Agent/Global/New plan.md"), /\[\[Ghost\]\]/); // unresolvable: left as is
+	const old = fmOf(root, "Agent/Global/Old plan.md");
+	assert.equal(old.status, "deprecated");
+	assert.equal(old.superseded_by, "New%20plan.md");
+	assert.deepEqual(old.supersedes, ["New%20plan.md"]);
+	const handoff = fmOf(root, "Agent/Projects/p/Handoffs/Todo.md");
+	assert.equal(handoff["x-pi-status"], "open");
+	assert.equal(handoff.status, undefined);
+	assert.match(
+		text("Agent/Projects/p/Handoffs/Todo.md"),
+		/\[New plan\]\(\.\.\/\.\.\/\.\.\/Global\/New%20plan\.md#Why\)/,
+	);
+
+	const head = sh(root, "rev-parse", "HEAD");
+	await migrateLayout(m);
+	assert.equal(sh(root, "rev-parse", "HEAD"), head);
+});
+
+test("supersede writes status deprecated and a resolvable superseded_by path; handoff state lives in x-pi-status", async () => {
+	const { m, root } = await setup();
+	memoryWrite(m, note({ title: "Old way", body: "We deploy by hand every time." }));
+	memoryRead(m, "Agent/Global/Old way.md");
+	memoryWrite(
+		m,
+		note({ title: "New way", body: "Pipelines ship it.", supersedes: ["Agent/Global/Old way.md"] }),
+	);
+	const old = fmOf(root, "Agent/Global/Old way.md");
+	assert.equal(old.status, "deprecated");
+	assert.ok(existsSync(join(root, "Agent/Global", String(old.superseded_by).replace(/%20/g, " "))));
+	assert.equal(supersededBy(old), "New way");
+
+	memoryWrite(m, note({ title: "Next step", type: "handoff", scope: "project", body: "Ship it." }));
+	const rel = `${projectRel(m.cfg, m.project.slug)}/Handoffs/Next step.md`;
+	assert.equal(fmOf(root, rel)["x-pi-status"], "open");
+	assert.equal(fmOf(root, rel).status, undefined);
+	assert.equal(handoffState({ status: "done" }), "done"); // legacy key still reads
+});
+
+test("the agent folder is an OKF bundle: index.md files are generated, never notes, and a note titled index cannot clobber one", async () => {
+	const { m, root } = await setup();
+	memoryWrite(m, note({ title: "Fact one", body: "A first line that describes it." }));
+	memoryWrite(m, note({ title: "Index", body: "Not the index at all really." }));
+	memoryWrite(
+		m,
+		note({ title: "Local fact", scope: "project", body: "Project level fact stays here." }),
+	);
+	const rootIndex = parseNote(readFileSync(join(root, "Agent/index.md"), "utf8"));
+	assert.equal(rootIndex.fm.okf_version, "0.3");
+	const global = readFileSync(join(root, "Agent/Global/index.md"), "utf8");
+	assert.ok(!global.startsWith("---"));
+	assert.match(global, /\* \[Fact one\]\(Fact%20one\.md\) - A first line that describes it\./);
+	assert.ok(existsSync(join(root, "Agent/Global/Index (note).md")));
+	m.index.sync();
+	const paths = walkMarkdown(root, "Agent");
+	assert.ok(paths.every((p) => posix.basename(p) !== "index.md"));
+	for (const p of paths) assert.ok(parseNote(readFileSync(join(root, p), "utf8")).fm.type, p);
 });

@@ -38,7 +38,7 @@
 		"@earendil-works/pi-coding-agent": "*",
 		"@receptron/laya": "*",
 		"typebox": "*",
-		"@rackrot/pi-core": "*"
+		"@rackrot/pi-core": ">=0.9.0"
 	},
 	"devDependencies": {
 		"@rackrot/pi-core": "workspace:*"

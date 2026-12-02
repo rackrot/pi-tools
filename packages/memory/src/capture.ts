@@ -1,14 +1,16 @@
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
+import { parseNote } from "@rackrot/pi-core/frontmatter";
+import { walkMarkdown } from "@rackrot/pi-core/fs";
 import { checkWrite } from "./decide.ts";
 import { type Entry, transcriptOf } from "./digest.ts";
-import { IMPORTANCE_GUIDE, normalizeExtraTags, normalizeTags, parseNote, TYPES } from "./note.ts";
+import { IMPORTANCE_GUIDE, normalizeExtraTags, normalizeTags, TYPES } from "./note.ts";
 import { summary } from "./overview.ts";
 import type { Summarize } from "./summary.ts";
 import { TAG_RULES, vocabularyText } from "./tags.ts";
 import { type Memory, memoryWrite, noteTarget, type WriteParams } from "./tools.ts";
 import { recordUse, tracked } from "./usage.ts";
-import { archiveRel, projectRel, type Tier, walkMarkdown } from "./vault.ts";
+import { archiveRel, projectRel, type Tier } from "./vault.ts";
 
 const KINDS = ["decision", "lesson", "rule", "fact"] as const;
 const EXISTING_MAX = 80;

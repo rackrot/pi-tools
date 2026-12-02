@@ -9,9 +9,8 @@ import {
 	DEFAULT_RERANKER,
 	type ModelProviderConfig,
 } from "@rackrot/pi-core/retrieval";
+import { parseSchedule, type Schedule } from "@rackrot/pi-core/timer";
 import { normalizeTag } from "./note.ts";
-
-export const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
 export interface SummaryConfig {
 	enabled: boolean;
@@ -44,20 +43,13 @@ export interface ValidateConfig {
 	timeoutSeconds: number;
 }
 
-export interface ConsolidateConfig {
+/** `schedule*` is how often a session or the systemd timer starts a whole-vault run. */
+export interface ConsolidateConfig extends Schedule {
 	enabled: boolean;
 	/** Falls back to `summary.model` like capture; with neither, merges are only queued for review. */
 	model?: ModelRef;
 	/** `auto` applies verdicts above `autoThreshold`; `review` applies nothing and lists every verdict in Inbox/. */
 	mode: "auto" | "review";
-	/** How often a session or the systemd timer starts a whole-vault run; `manual` never does. */
-	schedule: "manual" | "daily" | "weekly" | "monthly";
-	/** Local `HH:MM` the daily, weekly and monthly runs start at. */
-	scheduleTime: string;
-	/** Weekday of the weekly run. */
-	scheduleDay: (typeof WEEKDAYS)[number];
-	/** Day of the monthly run; capped at 28 so every month has it. */
-	scheduleDayOfMonth: number;
 	autoThreshold: number;
 	/** Verdicts from here up to `autoThreshold` are listed for review. */
 	reviewThreshold: number;
@@ -225,28 +217,7 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 			enabled: con((j) => (typeof j.enabled === "boolean" ? j.enabled : undefined)) ?? false,
 			model: con((j) => parseRef(j.model)) ?? sum((j) => parseRef(j.model)),
 			mode: con((j) => (j.mode === "auto" || j.mode === "review" ? j.mode : undefined)) ?? "auto",
-			schedule:
-				con((j) =>
-					j.schedule === "manual" ||
-					j.schedule === "daily" ||
-					j.schedule === "weekly" ||
-					j.schedule === "monthly"
-						? j.schedule
-						: undefined,
-				) ?? "manual",
-			scheduleTime:
-				con((j) =>
-					typeof j.scheduleTime === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(j.scheduleTime)
-						? j.scheduleTime
-						: undefined,
-				) ?? "03:00",
-			scheduleDay: con((j) => WEEKDAYS.find((d) => d === j.scheduleDay)) ?? "mon",
-			scheduleDayOfMonth:
-				con((j) =>
-					posInt(j.scheduleDayOfMonth) && (j.scheduleDayOfMonth as number) <= 28
-						? (j.scheduleDayOfMonth as number)
-						: undefined,
-				) ?? 1,
+			...parseSchedule(cons),
 			autoThreshold,
 			reviewThreshold: Math.min(con((j) => unit(j.reviewThreshold)) ?? 0.6, autoThreshold),
 			maxChanges: con((j) => posInt(j.maxChanges)),

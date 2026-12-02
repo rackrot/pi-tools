@@ -1,9 +1,11 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { writeAtomic } from "./atomic.ts";
-import { hashText, parseNote, setField } from "./note.ts";
+import { writeAtomic } from "@rackrot/pi-core/atomic";
+import { hashText, parseNote, setField } from "@rackrot/pi-core/frontmatter";
+import { walkMarkdown } from "@rackrot/pi-core/fs";
+import { handoffState, linkTo, relPath } from "./note.ts";
 import type { Memory } from "./tools.ts";
-import { projectRel, walkMarkdown } from "./vault.ts";
+import { agentRel, projectRel, tierDir } from "./vault.ts";
 
 export const INDEX_START = "<!-- memory:index:start -->";
 export const INDEX_END = "<!-- memory:index:end -->";
@@ -39,18 +41,19 @@ function buildIndex(m: Memory): string {
 		const folder = rel.split("/")[0];
 		const group =
 			{ Decisions: "Decisions", Log: "Log", Handoffs: "Handoffs (open first)" }[folder] ?? "Other";
-		const status = group.startsWith("Handoffs") && fm.status ? ` (${fm.status})` : "";
+		const state = handoffState(fm);
+		const status = group.startsWith("Handoffs") && state ? ` (${state})` : "";
 		const text = summary(fm, body);
 		// Handoffs: open before done, then A-Z. Log: by creation time (reversed below). Others: A-Z.
 		const sort =
 			group === "Log"
 				? String(fm.created ?? name)
 				: group.startsWith("Handoffs")
-					? `${fm.status === "open" ? 0 : 1}${name}`
+					? `${state === "open" ? 0 : 1}${name}`
 					: name;
 		(groups[group] ??= []).push({
 			sort,
-			line: `- [[${name}]]${status}${text ? ` — ${text}` : ""}`,
+			line: `- ${linkTo(posix.join(dir, "Overview.md"), path, name)}${status}${text ? ` — ${text}` : ""}`,
 		});
 	}
 	const order = ["Decisions", "Log", "Handoffs (open first)", "Other"];
@@ -75,6 +78,11 @@ function buildIndex(m: Memory): string {
  * before each commit, so concurrent sessions leave the committed index matching the files.
  */
 export function refreshIndex(m: Memory, count = true) {
+	refreshOverview(m, count);
+	refreshFolderIndexes(m, [projectRel(m.cfg, m.project.slug)]);
+}
+
+function refreshOverview(m: Memory, count: boolean) {
 	const rel = posix.join(projectRel(m.cfg, m.project.slug), "Overview.md");
 	const abs = join(m.cfg.root, rel);
 	if (!existsSync(abs)) return;
@@ -92,4 +100,87 @@ export function refreshIndex(m: Memory, count = true) {
 	if (m.hashes.get(rel) === hashText(old)) m.hashes.set(rel, hashText(next));
 	m.index.indexFile(rel);
 	m.sync.mark(rel, m.project.slug);
+}
+
+const OKF_VERSION = "0.3";
+
+/** Body of a folder's `index.md`: a section per subfolder, one `* [Title](path) - description` line per note. */
+function folderIndexBody(m: Memory, dir: string): string {
+	const sections = new Map<string, string[]>();
+	for (const path of walkMarkdown(m.cfg.root, dir).sort()) {
+		const { fm } = parseNote(readFileSync(join(m.cfg.root, path), "utf8"));
+		const rest = path.slice(dir.length + 1);
+		const section = rest.includes("/") ? rest.split("/")[0] : "Notes";
+		const title = typeof fm.title === "string" && fm.title ? fm.title : posix.basename(path, ".md");
+		const desc =
+			typeof fm.description === "string" ? fm.description.replace(/\s+/g, " ").trim() : "";
+		const line = `* [${title}](${relPath(posix.join(dir, "index.md"), path)})${desc ? ` - ${desc}` : ""}`;
+		sections.set(section, [...(sections.get(section) ?? []), line]);
+	}
+	return [...sections].map(([s, lines]) => `# ${s}\n\n${lines.join("\n")}`).join("\n\n");
+}
+
+/** The root index: keeps existing frontmatter (OKF), else declares `okf_version`. */
+function rootIndexText(m: Memory, abs: string, root: string): string {
+	const folders: string[] = [];
+	const projects: string[] = [];
+	const dirs = (rel: string) =>
+		existsSync(join(m.cfg.root, rel))
+			? readdirSync(join(m.cfg.root, rel), { withFileTypes: true })
+					.filter((e) => e.isDirectory() && !e.name.startsWith("."))
+					.map((e) => e.name)
+					.sort()
+			: [];
+	const projectsRel = projectRel(m.cfg, "");
+	for (const d of dirs(root))
+		if (`${root}/${d}` !== projectsRel) folders.push(`* [${d}](${encodeURIComponent(d)}/)`);
+	for (const d of dirs(projectsRel))
+		projects.push(`* [${d}](${relPath(`${root}/index.md`, `${projectsRel}/${d}`)}/)`);
+	const body = [
+		folders.length && `# Folders\n\n${folders.join("\n")}`,
+		projects.length && `# Projects\n\n${projects.join("\n")}`,
+	]
+		.filter(Boolean)
+		.join("\n\n");
+	const old = existsSync(abs) ? readFileSync(abs, "utf8") : "";
+	const fm = /^---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n/.exec(old)?.[0];
+	return `${fm ?? `---\nokf_version: "${OKF_VERSION}"\ntitle: pi-memory\ndescription: Long-term notes written by pi coding agents (decisions, rules, facts, lessons, handoffs), per project and for the user.\n---\n`}\n${body}\n`;
+}
+
+/**
+ * Regenerates the OKF `index.md` of each folder in `dirs` (no frontmatter) and the root one of the
+ * agent folder (OKF bundle root). Writes only what changed; never lists `index.md` itself.
+ */
+export function refreshFolderIndexes(m: Memory, dirs: string[]) {
+	const write = (rel: string, text: string, label: string) => {
+		const abs = join(m.cfg.root, rel);
+		if (existsSync(abs) && readFileSync(abs, "utf8") === text) return;
+		writeAtomic(abs, text);
+		m.sync.mark(rel, label);
+	};
+	const root = agentRel(m.cfg);
+	const labelOf = (dir?: string) =>
+		dir === projectRel(m.cfg, m.project.slug) ? m.project.slug : "global";
+	for (const dir of dirs) {
+		if (!existsSync(join(m.cfg.root, dir))) continue;
+		const body = folderIndexBody(m, dir);
+		write(posix.join(dir, "index.md"), `${body}\n`, labelOf(dir));
+	}
+	if (existsSync(join(m.cfg.root, root)))
+		write(
+			`${root}/index.md`,
+			rootIndexText(m, join(m.cfg.root, root, "index.md"), root),
+			labelOf(dirs[0]),
+		);
+}
+
+/** Every tier and project folder plus the root index; for migration and consolidation. */
+export function refreshAllIndexes(m: Memory) {
+	const projects = projectRel(m.cfg, "");
+	const slugs = existsSync(join(m.cfg.root, projects))
+		? readdirSync(join(m.cfg.root, projects), { withFileTypes: true })
+				.filter((e) => e.isDirectory())
+				.map((e) => `${projects}/${e.name}`)
+		: [];
+	refreshFolderIndexes(m, [tierDir(m.cfg, "global", ""), tierDir(m.cfg, "user", ""), ...slugs]);
 }

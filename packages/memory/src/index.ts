@@ -8,6 +8,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { configPath } from "@rackrot/pi-core/config";
 import { registerConfigSection } from "@rackrot/pi-core/config-ui";
+import { isRepoRoot } from "@rackrot/pi-core/git";
 import { callModel, type ModelRef } from "@rackrot/pi-core/model-call";
 import { missingModels } from "@rackrot/pi-core/retrieval";
 import { captureNotes } from "./capture.ts";
@@ -15,7 +16,6 @@ import { registerMemoryCommand } from "./commands.ts";
 import { loadConfig } from "./config.ts";
 import { consolidateDue, spawnConsolidate } from "./consolidate.ts";
 import { digestSession } from "./digest.ts";
-import { isRepoRoot } from "./git.ts";
 import { injectionFor, resetInjection } from "./inject.ts";
 import { migrateLayout } from "./migrate.ts";
 import { type Summarize, summarizeProject } from "./summary.ts";
