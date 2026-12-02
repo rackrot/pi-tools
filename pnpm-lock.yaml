@@ -176,6 +176,28 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/research:
+    dependencies:
+      '@earendil-works/pi-coding-agent':
+        specifier: '*'
+        version: 1.7.0(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.23.1)
+      '@ecosyste-ms/ecosystems-ts':
+        specifier: 0.3.0
+        version: 0.3.0
+      '@huggingface/transformers':
+        specifier: ^4.3.2
+        version: 4.3.2(@types/node@22.20.7)
+      jiti:
+        specifier: ^2.7.0
+        version: 2.7.0
+      typebox:
+        specifier: '*'
+        version: 1.4.7
+    devDependencies:
+      '@rackrot/pi-core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/skill-evals:
     dependencies:
       yaml:
@@ -437,6 +459,10 @@ packages:
   '@earendil-works/pi-tui@1.7.0':
     resolution: {integrity: sha512-C6vkUYGTeDdl/cMIbFOabSEPMRy9HuaUV76PS2BhvSmWifO5y8Rz8/LgFWqGIIFS7RMqu0gdeEpdXfH8jIp05g==}
     engines: {node: '>=22.19.0'}
+
+  '@ecosyste-ms/ecosystems-ts@0.3.0':
+    resolution: {integrity: sha512-ScPAmJBG9f6WPbAMD1aIdDpuFptS3qdPohvgfCCdgQCmLZ/z9hLric/1zLsRDEyQLcNdwEfUPigZKSfOiZCcfg==}
+    engines: {node: '>=20'}
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -990,9 +1016,18 @@ packages:
       zod:
         optional: true
 
+  openapi-fetch@0.17.0:
+    resolution: {integrity: sha512-PsbZR1wAPcG91eEthKhN+Zn92FMHxv+/faECIwjXdxfTODGSGegYv0sc1Olz+HYPvKOuoXfp+0pA2XVt2cI0Ig==}
+
+  openapi-typescript-helpers@0.1.0:
+    resolution: {integrity: sha512-OKTGPthhivLw/fHz6c3OPtg72vi86qaMlqbJuVJ23qOvQ+53uw1n7HdmkJFibloF7QEjDrDkzJiOJuockM/ljw==}
+
   p-retry@4.6.2:
     resolution: {integrity: sha512-312Id396EbJdvRONlngUx0NydfrIQ5lsYu0znKVUzVvArzEIt08V1qhtyESbGVd1FGX7UKtiFp5uwKZdM8wIuQ==}
     engines: {node: '>=8'}
+
+  packageurl-js@2.0.1:
+    resolution: {integrity: sha512-N5ixXjzTy4QDQH0Q9YFjqIWd6zH6936Djpl2m9QNFmDv5Fum8q8BjkpAcHNMzOFE0IwQrFhJWex3AN6kS0OSwg==}
 
   partial-json@0.1.7:
     resolution: {integrity: sha512-Njv/59hHaokb/hRUjce3Hdv12wd60MtM9Z5Olmn+nehe0QDAsRtRbJPvJ0Z91TusF0SuZRIvnM+S4l6EIP8leA==}
@@ -1472,6 +1507,11 @@ snapshots:
       get-east-asian-width: 1.6.0
       marked: 18.0.11
       marked-cjk-friendly: 0.1.2(marked@18.0.11)
+
+  '@ecosyste-ms/ecosystems-ts@0.3.0':
+    dependencies:
+      openapi-fetch: 0.17.0
+      packageurl-js: 2.0.1
 
   '@emnapi/runtime@1.11.3':
     dependencies:
@@ -1963,10 +2003,18 @@ snapshots:
       undici: 8.12.4
       ws: 8.23.1
 
+  openapi-fetch@0.17.0:
+    dependencies:
+      openapi-typescript-helpers: 0.1.0
+
+  openapi-typescript-helpers@0.1.0: {}
+
   p-retry@4.6.2:
     dependencies:
       '@types/retry': 0.12.0
       retry: 0.13.1
+
+  packageurl-js@2.0.1: {}
 
   partial-json@0.1.7: {}
 

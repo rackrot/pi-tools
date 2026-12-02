@@ -13,20 +13,21 @@ Restart pi (or run `/reload`) after installing. Pin a version with `npm:@rackrot
 
 ## Packages
 
-| Package                                               | What it does                                                                                                                | Install                                    |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| [`@rackrot/pi-core`](packages/core)                   | Core extension to always install (fixes Anthropic `prefix_binding_mismatch` thinking-block warnings), plus shared utilities | `pi install npm:@rackrot/pi-core`          |
-| [`@rackrot/pi-model-aliases`](packages/model-aliases) | Model aliases with automatic account/provider failover when usage runs out                                                  | `pi install npm:@rackrot/pi-model-aliases` |
-| [`@rackrot/pi-skill-index`](packages/skill-index)     | Per-skill system-prompt exposure levels and a BM25 `skill_search` tool                                                      | `pi install npm:@rackrot/pi-skill-index`   |
-| [`@rackrot/pi-skills`](packages/skills)               | 170 skills imported from claude-plugins and adapted for pi                                                                  | `pi install npm:@rackrot/pi-skills`        |
-| [`@rackrot/pi-agents`](packages/agents)               | Curated [pi-subagents](https://github.com/tintinweb/pi-subagents) agents with settings-driven model/thinking overrides      | `pi install npm:@rackrot/pi-agents`        |
-| [`@rackrot/pi-council`](packages/council)             | Second-opinion and multi-model council tools                                                                                | `pi install npm:@rackrot/pi-council`       |
-| [`@rackrot/pi-forgejo-mcp`](packages/forgejo-mcp)     | Connects pi to a forgejo-mcp server with a curated, repo-focused tool set                                                   | `pi install npm:@rackrot/pi-forgejo-mcp`   |
-| [`@rackrot/pi-gitignore`](packages/gitignore)         | Create and update `.gitignore` from gitignore.io templates plus custom entries (tool and `/gitignore` command)              | `pi install npm:@rackrot/pi-gitignore`     |
-| [`@rackrot/pi-jj`](packages/jj)                       | Native Jujutsu support: conditional skill, prompt hint, git nudge, confirmations and footer status                          | `pi install npm:@rackrot/pi-jj`            |
-| [`@rackrot/pi-memory`](packages/memory)               | Long-term agent memory in a git-managed Obsidian vault: hybrid search, scoped writes, timed commits, generated overviews    | `pi install npm:@rackrot/pi-memory`        |
-| [`@rackrot/pi-mcp-templates`](packages/mcp-templates) | Catalog of MCP server templates (context7, playwright, github, ...) installed into pi's `mcp.json` with `/mcp-add`          | `pi install npm:@rackrot/pi-mcp-templates` |
-| [`@rackrot/pi-wiki`](packages/wiki)                   | Human-readable wiki (Open Knowledge Format) built from session transcripts inside the pi-memory vault; skeleton only        | `pi install npm:@rackrot/pi-wiki`          |
+| Package                                               | What it does                                                                                                                         | Install                                    |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| [`@rackrot/pi-core`](packages/core)                   | Core extension to always install (fixes Anthropic `prefix_binding_mismatch` thinking-block warnings), plus shared utilities          | `pi install npm:@rackrot/pi-core`          |
+| [`@rackrot/pi-model-aliases`](packages/model-aliases) | Model aliases with automatic account/provider failover when usage runs out                                                           | `pi install npm:@rackrot/pi-model-aliases` |
+| [`@rackrot/pi-skill-index`](packages/skill-index)     | Per-skill system-prompt exposure levels and a BM25 `skill_search` tool                                                               | `pi install npm:@rackrot/pi-skill-index`   |
+| [`@rackrot/pi-skills`](packages/skills)               | 170 skills imported from claude-plugins and adapted for pi                                                                           | `pi install npm:@rackrot/pi-skills`        |
+| [`@rackrot/pi-agents`](packages/agents)               | Curated [pi-subagents](https://github.com/tintinweb/pi-subagents) agents with settings-driven model/thinking overrides               | `pi install npm:@rackrot/pi-agents`        |
+| [`@rackrot/pi-council`](packages/council)             | Second-opinion and multi-model council tools                                                                                         | `pi install npm:@rackrot/pi-council`       |
+| [`@rackrot/pi-forgejo-mcp`](packages/forgejo-mcp)     | Connects pi to a forgejo-mcp server with a curated, repo-focused tool set                                                            | `pi install npm:@rackrot/pi-forgejo-mcp`   |
+| [`@rackrot/pi-gitignore`](packages/gitignore)         | Create and update `.gitignore` from gitignore.io templates plus custom entries (tool and `/gitignore` command)                       | `pi install npm:@rackrot/pi-gitignore`     |
+| [`@rackrot/pi-jj`](packages/jj)                       | Native Jujutsu support: conditional skill, prompt hint, git nudge, confirmations and footer status                                   | `pi install npm:@rackrot/pi-jj`            |
+| [`@rackrot/pi-memory`](packages/memory)               | Long-term agent memory in a git-managed Obsidian vault: hybrid search, scoped writes, timed commits, generated overviews             | `pi install npm:@rackrot/pi-memory`        |
+| [`@rackrot/pi-mcp-templates`](packages/mcp-templates) | Catalog of MCP server templates (context7, playwright, github, ...) installed into pi's `mcp.json` with `/mcp-add`                   | `pi install npm:@rackrot/pi-mcp-templates` |
+| [`@rackrot/pi-wiki`](packages/wiki)                   | Human-readable wiki (Open Knowledge Format) built from session transcripts inside the pi-memory vault; skeleton only                 | `pi install npm:@rackrot/pi-wiki`          |
+| [`@rackrot/pi-research`](packages/research)           | Record and search research on packages, frameworks and practices in a local SQLite store, with staleness checks and registry lookups | `pi install npm:@rackrot/pi-research`      |
 
 Each package README documents its configuration (usually in `~/.pi/agent/settings.json` or `.pi/settings.json`).
 
