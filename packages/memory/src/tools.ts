@@ -214,7 +214,7 @@ export function memoryRead(m: Memory, path: string): string {
 		: text;
 }
 
-const SUBFOLDER: Partial<Record<NoteType, string>> = {
+export const SUBFOLDER: Partial<Record<NoteType, string>> = {
 	decision: "Decisions",
 	log: "Log",
 	handoff: "Handoffs",

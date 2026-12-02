@@ -6,6 +6,7 @@ import {
 	mkdirSync,
 	readdirSync,
 	readFileSync,
+	renameSync,
 	rmSync,
 	statSync,
 } from "node:fs";
@@ -26,6 +27,7 @@ import {
 	normalizeTags,
 	parseNote,
 	serializeNote,
+	setField,
 	supersededBy,
 	TYPES,
 } from "./note.ts";
@@ -37,10 +39,19 @@ import {
 	markSuperseded,
 	memoryWrite,
 	noteTarget,
+	SUBFOLDER,
 	type WriteParams,
 } from "./tools.ts";
-import { compactUses } from "./usage.ts";
-import { agentRel, archiveRel, type Tier, tierDir, walkMarkdown } from "./vault.ts";
+import { compactUses, KIND_WEIGHT, readUses, type Use } from "./usage.ts";
+import {
+	agentRel,
+	archiveRel,
+	projectRel,
+	resolveInVault,
+	type Tier,
+	tierDir,
+	walkMarkdown,
+} from "./vault.ts";
 
 const DAY = 86_400_000;
 const LEASE_TTL_MS = 10 * 60_000;
@@ -72,6 +83,7 @@ type Action =
 	| "merge"
 	| "prune-log"
 	| "delete"
+	| "promote"
 	| "fix-link"
 	| "skip"
 	| "queue-review"
@@ -158,12 +170,14 @@ interface Run {
 /** Machine-readable tail of a review line, an HTML comment so Obsidian does not show it. */
 interface Item {
 	/** A model verdict, or a lifecycle item that no model judges: the validator skips those. */
-	kind: keyof typeof QUESTION | "archive-important" | "delete-batch";
+	kind: keyof typeof QUESTION | "archive-important" | "delete-batch" | "promote" | "tier-move";
 	p: number;
 	/** The note and, for outdated and duplicate verdicts, the other one. */
 	notes: string[];
 	/** Content hashes of `notes` when the verdict was queued. */
 	before: string[];
+	/** Lifecycle items: the importance to set (`promote`) or the destination path (`tier-move`). */
+	to?: string | number;
 	/** Only `pending` is asked; an `unsure` answer keeps it `pending`, so it is asked again next run. */
 	status: "pending" | "done" | "rejected" | "expired";
 }
@@ -421,6 +435,7 @@ async function deterministic(run: Run, dir: string) {
 			);
 	}
 	await decay(run, dir);
+	await usageRules(run, dir);
 }
 
 /** Lists a lifecycle change for review; reviewing it is a human (or `/memory review`) decision, never a model's. */
@@ -468,6 +483,180 @@ async function decay(run: Run, dir: string) {
 		} else if (await act(run, "archive", [n], reason, () => archiveNote(m, n.rel).dest))
 			run.changes++;
 	}
+}
+
+const group = <T>(items: T[], key: (t: T) => string) => {
+	const out = new Map<string, T[]>();
+	for (const i of items) out.set(key(i), [...(out.get(key(i)) ?? []), i]);
+	return out;
+};
+
+/** Sessions that used a note: a session counts when its weighted uses (read 1, cited 1, search 0.25) reach 1. */
+const usedSessions = (uses: Use[]) =>
+	[...group(uses, (u) => u.session).values()].filter(
+		(g) => g.reduce((sum, u) => sum + KIND_WEIGHT[u.kind], 0) >= 1,
+	).length;
+
+/** Stores a new importance and when it was promoted, so only later uses can promote again. */
+function setImportance(
+	m: Memory,
+	n: { abs: string; rel: string; hash: string },
+	value: number,
+	label: string,
+) {
+	const next = setField(
+		setField(readFileSync(n.abs, "utf8"), "importance", value),
+		"promoted",
+		JSON.stringify(new Date().toISOString()),
+	);
+	writeAtomic(n.abs, next, n.hash);
+	m.index.indexFile(n.rel);
+	m.sync.mark(n.rel, label);
+}
+
+/** Where a note of this type goes in a project: `Decisions/` and so on. */
+const projectPath = (m: Memory, slug: string, n: N) =>
+	posix.join(projectRel(m.cfg, slug), SUBFOLDER[n.type as NoteType] ?? "", posix.basename(n.rel));
+
+/**
+ * Step 1c, from the usage log, no model. Used in `promoteSessions` sessions within `promoteWindowDays`
+ * (since the last promotion): stored importance +1, applied unless it reaches 4, the note is a User
+ * note or protected (then listed). Used from `tierUpProjects` projects: a project note is proposed for
+ * User/ (rule, lesson) or Global/. A User note used from one project only in `tierDownDays` is proposed
+ * for that project. Tier moves are always listed; `applyTierMove` performs an approved one.
+ */
+async function usageRules(run: Run, dir: string) {
+	const { m } = run;
+	const c = m.cfg.consolidate;
+	const u = c.usage;
+	const byPath = group(readUses(m), (x) => x.path);
+	const within = (list: Use[], days: number, after = 0) =>
+		list.filter((x) => run.now - Date.parse(x.ts) <= days * DAY && Date.parse(x.ts) > after);
+	for (const n of projectNotes(m, dir)) {
+		const stored = importance(n.fm);
+		if (stored >= 5 || n.type === "handoff" || !existsSync(n.abs)) continue;
+		const after = Date.parse(String(n.fm.promoted));
+		const uses = within(
+			byPath.get(n.rel) ?? [],
+			u.promoteWindowDays,
+			Number.isNaN(after) ? 0 : after,
+		);
+		if (usedSessions(uses) < u.promoteSessions) continue;
+		const reason = `used in ${u.promoteSessions}+ sessions within ${u.promoteWindowDays} days: importance ${stored} to ${stored + 1}`;
+		const blocked =
+			(stored + 1 >= 4 ? "reaching importance 4 needs review" : undefined) ??
+			(run.tier === "user" ? "User notes are only changed after review" : undefined) ??
+			noteBlock(run, n) ??
+			(c.maxChanges !== undefined && run.changes >= c.maxChanges
+				? `maxChanges (${c.maxChanges}) reached`
+				: undefined);
+		if (blocked) {
+			if (blocked.startsWith("maxChanges")) run.capped = true;
+			queueLifecycle(
+				run,
+				{
+					kind: "promote",
+					p: 1,
+					notes: [n.rel],
+					before: [n.hash],
+					to: stored + 1,
+					status: "pending",
+				},
+				`[[${title(n.rel)}]]`,
+				`${reason} [not applied: ${blocked}]`,
+			);
+		} else if (
+			await act(run, "promote", [n], reason, () => {
+				setImportance(m, n, stored + 1, run.slug);
+				return n.rel;
+			})
+		)
+			run.changes++;
+	}
+	// Re-read: promotions rewrote notes, and a queued move records the hash it saw.
+	for (const n of projectNotes(m, dir)) {
+		if (n.type === "handoff" || n.type === "log") continue;
+		const list = byPath.get(n.rel) ?? [];
+		let to: string | undefined;
+		let reason = "";
+		if (run.tier === "project") {
+			const projects = new Set(within(list, u.tierUpWindowDays).map((x) => x.project));
+			if (projects.size >= u.tierUpProjects) {
+				const tier: Tier = n.type === "rule" || n.type === "lesson" ? "user" : "global";
+				to = posix.join(tierDir(m.cfg, tier, run.slug), posix.basename(n.rel));
+				reason = `used from ${projects.size} projects within ${u.tierUpWindowDays} days: move to ${tier === "user" ? "User" : "Global"}/ with importance ${Math.max(importance(n.fm), 4)}`;
+			}
+		} else if (run.tier === "user") {
+			const recent = within(list, u.tierDownDays);
+			const only = new Set(recent.map((x) => x.project));
+			const slug = [...only][0];
+			if (
+				recent.length &&
+				only.size === 1 &&
+				existsSync(join(m.cfg.root, projectRel(m.cfg, slug)))
+			) {
+				to = projectPath(m, slug, n);
+				reason = `used only from project ${slug} in ${u.tierDownDays} days: move to that project`;
+			}
+		}
+		if (!to) continue;
+		if (existsSync(join(m.cfg.root, to))) {
+			log(run, {
+				action: "skip",
+				notes: [n.rel],
+				reason: `${to} already exists; tier move not proposed`,
+				applied: false,
+			});
+			continue;
+		}
+		queueLifecycle(
+			run,
+			{ kind: "tier-move", p: 1, notes: [n.rel], before: [n.hash], to, status: "pending" },
+			`[[${title(n.rel)}]]`,
+			`move? ${reason} (to ${to})`,
+		);
+	}
+}
+
+/** Applies an approved `promote` item if the note is unchanged. */
+export function applyPromote(
+	m: Memory,
+	item: { notes: string[]; before: string[]; to?: string | number },
+) {
+	const [rel] = item.notes;
+	const { abs } = resolveInVault(m.cfg, rel, true);
+	if (hashText(readFileSync(abs, "utf8")) !== item.before[0])
+		throw new Error(`${rel} changed since it was proposed`);
+	setImportance(m, { abs, rel, hash: item.before[0] }, Number(item.to), "consolidate");
+}
+
+/**
+ * Applies an approved `tier-move` item: moves the note to `item.to` (raising importance to 4 when it
+ * goes up to User/ or Global/) if it is unchanged and the destination is free. Returns the new path.
+ */
+export function applyTierMove(
+	m: Memory,
+	item: { notes: string[]; before: string[]; to?: string | number },
+): string {
+	const [rel] = item.notes;
+	const from = resolveInVault(m.cfg, rel, true);
+	const to = resolveInVault(m.cfg, String(item.to), true);
+	const text = readFileSync(from.abs, "utf8");
+	if (hashText(text) !== item.before[0]) throw new Error(`${rel} changed since it was proposed`);
+	if (existsSync(to.abs)) throw new Error(`${to.rel} already exists`);
+	const shared = [tierDir(m.cfg, "user", ""), tierDir(m.cfg, "global", "")].some((d) =>
+		to.rel.startsWith(`${d}/`),
+	);
+	const stored = importance(parseNote(text).fm);
+	mkdirSync(dirname(to.abs), { recursive: true });
+	renameSync(from.abs, to.abs);
+	if (shared && stored < 4) writeAtomic(to.abs, setField(text, "importance", 4));
+	m.index.remove(from.rel);
+	m.index.indexFile(to.rel);
+	m.hashes.delete(from.rel);
+	m.sync.mark(from.rel, "consolidate");
+	m.sync.mark(to.rel, "consolidate", true);
+	return to.rel;
 }
 
 /** When the note was archived: its `archived` date, else (older archives) its file mtime. */

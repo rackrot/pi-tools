@@ -17,6 +17,7 @@ import { writeAtomic } from "../src/atomic.ts";
 import { captureNotes } from "../src/capture.ts";
 import { loadConfig } from "../src/config.ts";
 import {
+	applyTierMove,
 	approveDeleteBatch,
 	consolidateDue,
 	isFullRun,
@@ -1119,4 +1120,39 @@ test("archived notes are deleted only after the first batch is approved", async 
 	assert.ok(!existsSync(join(archive, "Second.md")));
 	assert.ok(existsSync(join(archive, "Young.md")));
 	assert.match(sh(root, "log", "-1", "--format=%B"), /delete .*Second\.md/);
+});
+
+test("usage promotes importance, lists 4+ and tier moves, and an approved tier move relocates the note", async () => {
+	const { m, root } = await setup();
+	const rel = (name: string) => `Agent/Projects/${m.project.slug}/${name}.md`;
+	seed(m, "Low", "Specifics of src/a.ts.", 60, { importance: 2 });
+	seed(m, "Mid", "Specifics of src/b.ts.", 60, { importance: 3 });
+	seed(m, "Shared", "Always run the linter first.", 60, { type: "lesson", importance: 3 });
+	const use = (name: string, session: string, project: string, kind = "read") =>
+		JSON.stringify({ ts: new Date().toISOString(), path: rel(name), project, session, kind });
+	mkdirSync(join(root, "Agent", ".usage"), { recursive: true });
+	writeFileSync(
+		join(root, "Agent", ".usage", "x.jsonl"),
+		[
+			...["s1", "s2", "s3"].flatMap((s) => [use("Low", s, "p1"), use("Mid", s, "p1")]),
+			use("Shared", "s1", "p1"),
+			use("Shared", "s2", "p2"),
+		].join("\n"),
+	);
+
+	await runConsolidate(m, [m.project.slug]);
+	assert.match(readFileSync(join(project(m), "Low.md"), "utf8"), /importance: 3\n[\s\S]*promoted:/);
+	assert.match(readFileSync(join(project(m), "Mid.md"), "utf8"), /importance: 3/);
+
+	const inbox = join(project(m), "Inbox");
+	const review = readFileSync(join(inbox, readdirSync(inbox)[0]), "utf8");
+	assert.match(review, /\*\*promote\*\* \[\[Mid\]\]/);
+	assert.doesNotMatch(review, /\[\[Low\]\]/);
+	const line = review.split("\n").find((l) => l.includes("**tier-move**")) ?? "";
+	const item = JSON.parse(/<!-- consolidate: (\{.*\}) -->/.exec(line)?.[1] ?? "");
+	assert.equal(item.to, "Agent/User/Shared.md");
+
+	assert.equal(applyTierMove(m, item), "Agent/User/Shared.md");
+	assert.ok(!existsSync(join(project(m), "Shared.md")));
+	assert.match(readFileSync(join(root, "Agent", "User", "Shared.md"), "utf8"), /importance: 4/);
 });

@@ -59,6 +59,14 @@ export interface ConsolidateConfig {
 	logRetentionDays: number;
 	/** Days unused to importance points lost; the largest threshold reached applies. */
 	decay: Record<number, number>;
+	/** Promotion and tier moves from the usage log. */
+	usage: {
+		promoteSessions: number;
+		promoteWindowDays: number;
+		tierUpProjects: number;
+		tierUpWindowDays: number;
+		tierDownDays: number;
+	};
 	lifecycle: {
 		/** Delete archived notes after `deleteAfterDays`; the first batch needs a human's approval. */
 		delete: boolean;
@@ -163,6 +171,8 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 			? Object.fromEntries(entries.map(([d, n]) => [d, n as number]))
 			: undefined;
 	};
+	const uses = cons.map((j) => obj(j.usage));
+	const use = (k: string, d: number) => uses.map((j) => posInt(j[k])).reduce((a, b) => b ?? a) ?? d;
 	const decay = con((j) => dayMap(j.decay));
 	const lives = cons.map((j) => obj(j.lifecycle));
 	const life = <T>(f: (j: Json) => T | undefined) => lives.map(f).reduce((a, b) => b ?? a);
@@ -213,6 +223,13 @@ export function loadConfig(cwd: string, agentDir: string = getAgentDir()): Memor
 			logDays: con((j) => posInt(j.logDays)) ?? 90,
 			logRetentionDays: con((j) => posInt(j.logRetentionDays)) ?? 15,
 			decay: decay ?? { 7: 1, 30: 2, 90: 3, 180: 4 },
+			usage: {
+				promoteSessions: use("promoteSessions", 3),
+				promoteWindowDays: use("promoteWindowDays", 7),
+				tierUpProjects: use("tierUpProjects", 2),
+				tierUpWindowDays: use("tierUpWindowDays", 30),
+				tierDownDays: use("tierDownDays", 30),
+			},
 			lifecycle: {
 				delete: life((j) => (typeof j.delete === "boolean" ? j.delete : undefined)) ?? true,
 				deleteAfterDays: life((j) => dayMap(j.deleteAfterDays)) ?? { 1: 30, 2: 90, 3: 180 },
