@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { configIssues, defaultMismatches } from "@rackrot/pi-core/config-schema";
 import { authHeader, buildServer, parseConfig } from "../src/config.ts";
+import { forgejoMcpSchema } from "../src/config-schema.ts";
 
 test("no host means no config", () => {
 	assert.equal(parseConfig(undefined), undefined);
@@ -37,4 +40,26 @@ test("curate:false hides nothing", () => {
 test("authHeader wraps commands", () => {
 	assert.equal(authHeader("abc"), "token abc");
 	assert.equal(authHeader("!pass forgejo"), '!echo "token $(pass forgejo)"');
+});
+
+const schema = JSON.parse(
+	readFileSync(new URL("../../core/schema/rackrot-config.schema.json", import.meta.url), "utf8"),
+);
+
+test("the forgejoMcp schema matches the parser: defaults and bad values", () => {
+	assert.deepEqual(
+		defaultMismatches(schema.properties.forgejoMcp, parseConfig({ host: "git.example.com" })),
+		[],
+	);
+	const block = forgejoMcpSchema.forgejoMcp;
+	assert.deepEqual(
+		configIssues(
+			block,
+			{ host: "git.example.com", toolExposure: { "*wiki*": "hidden" } },
+			"project",
+		),
+		[],
+	);
+	assert.ok(configIssues(block, { exposure: "visible" }, "global").length);
+	assert.ok(configIssues(block, { toolExposure: { x: "maybe" } }, "global").length);
 });

@@ -10,6 +10,7 @@
 	"license": "MIT",
 	"files": [
 		"src",
+		"schema",
 		"README.md"
 	],
 	"exports": {
@@ -21,6 +22,10 @@
 		"./fs": "./src/fs.ts",
 		"./config": "./src/config.ts",
 		"./config-ui": "./src/config-ui.ts",
+		"./config-schema": "./src/config-schema.ts",
+		"./config-check": "./src/config-check.ts",
+		"./schema.json": "./schema/rackrot-config.schema.json",
+		"./config-schema-core": "./src/config-schema-core.ts",
 		"./model-call": "./src/model-call.ts",
 		"./okf": "./src/okf.ts",
 		"./schema": "./src/schema.ts",

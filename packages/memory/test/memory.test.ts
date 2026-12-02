@@ -14,11 +14,13 @@ import { tmpdir } from "node:os";
 import { dirname, join, posix } from "node:path";
 import { test } from "node:test";
 import { writeAtomic } from "@rackrot/pi-core/atomic";
+import { configIssues, defaultLeaves, defaultMismatches } from "@rackrot/pi-core/config-schema";
 import type { Decider } from "@rackrot/pi-core/decision";
 import { findSecret, hashText, parseNote, serializeNote } from "@rackrot/pi-core/frontmatter";
 import { walkMarkdown } from "@rackrot/pi-core/fs";
 import { captureNotes } from "../src/capture.ts";
 import { loadConfig } from "../src/config.ts";
+import { memorySchema } from "../src/config-schema.ts";
 import {
 	applyPromote,
 	applyTags,
@@ -1615,4 +1617,23 @@ test("a project config cannot set the embedding or reranker endpoint, but the gl
 	assert.equal(cfg.embedding.baseUrl, "https://mine.example");
 	assert.equal(cfg.embedding.apiKeyEnv, undefined);
 	assert.equal(cfg.reranker.provider, "none");
+});
+
+test("the memory config schema matches the parser: defaults, the example and a typo", () => {
+	const base = tmp();
+	const agentDir = join(base, "agent");
+	mkdirSync(join(agentDir, "rackrot"), { recursive: true });
+	const cfg = loadConfig(base, agentDir) as unknown as Record<string, unknown>;
+	const schema = JSON.parse(
+		readFileSync(new URL("../../core/schema/rackrot-config.schema.json", import.meta.url), "utf8"),
+	);
+	assert.deepEqual(defaultMismatches(schema.properties.memory, cfg), []);
+	assert.ok(defaultLeaves(schema.properties.memory).length > 30);
+	const example = memorySchema.memory;
+	assert.deepEqual(
+		configIssues(example, { root: "~/V", consolidate: { decay: { 7: 1 }, minDays: 3 } }, "global"),
+		[],
+	);
+	const typo = configIssues(example, { consolidate: { usage: { promoteSession: 3 } } }, "global");
+	assert.ok(typo.length && typo.every((l) => l.startsWith("/consolidate/usage")), typo.join("\n"));
 });

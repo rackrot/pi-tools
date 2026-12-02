@@ -7,6 +7,7 @@
 			"!**/dist",
 			"!packages/skills/skills",
 			"!packages/skills/evals",
+			"!packages/core/schema",
 			"!packages/jj/skills",
 			"!packages/jj/evals",
 			"!packages/agents/evals",

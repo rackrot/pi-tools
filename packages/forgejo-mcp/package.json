@@ -22,7 +22,8 @@
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-coding-agent": "*",
-		"@rackrot/pi-core": "*"
+		"@rackrot/pi-core": "*",
+		"typebox": "*"
 	},
 	"devDependencies": {
 		"@rackrot/pi-core": "workspace:*"

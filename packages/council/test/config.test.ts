@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { configIssues, defaultMismatches } from "@rackrot/pi-core/config-schema";
 import { parseChain, parseConfig, parseRef } from "../src/config.ts";
+import { councilSchema } from "../src/config-schema.ts";
 import { embedFiles } from "../src/files.ts";
 import { sessionModelId, splitModel } from "../src/run.ts";
 
@@ -93,4 +96,30 @@ test("embedFiles reports missing files and truncates", () => {
 	assert.equal(embedFiles(undefined, ".", 10), "");
 	assert.match(embedFiles(["nope.txt"], ".", 10), /error=/);
 	assert.match(embedFiles(["package.json"], import.meta.dirname + "/..", 10), /truncated=/);
+});
+
+const schema = JSON.parse(
+	readFileSync(new URL("../../core/schema/rackrot-config.schema.json", import.meta.url), "utf8"),
+);
+
+test("the council schema matches the parser: defaults, a real config and bad values", () => {
+	assert.deepEqual(defaultMismatches(schema.properties.council, parseConfig({})), []);
+	const block = councilSchema.council;
+	const real = {
+		secondOpinion: { model: "a/b", models: [{ id: "big", model: "p/m", useWhen: "hard" }] },
+		council: {
+			presets: {
+				default: {
+					councillors: { a: { model: ["p/m", { model: "q/n", thinking: "high" }], prompt: "x" } },
+				},
+			},
+			synthesizer: { model: "p/m" },
+		},
+	};
+	assert.deepEqual(configIssues(block, real, "global"), []);
+	assert.ok(
+		configIssues(block, { council: { presets: { d: { councillers: {} } } } }, "global").length,
+	);
+	assert.ok(configIssues(block, { secondOpinion: { model: "nomodel" } }, "global").length);
+	assert.ok(configIssues(block, { council: { timeoutSeconds: 0 } }, "global").length);
 });

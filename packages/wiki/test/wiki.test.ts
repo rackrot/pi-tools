@@ -11,9 +11,12 @@ import {
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { test } from "node:test";
+import { configIssues, defaultMismatches } from "@rackrot/pi-core/config-schema";
 import { parseNote } from "@rackrot/pi-core/frontmatter";
 import { parse } from "yaml";
 import { applyProposal, type IngestContext } from "../src/apply.ts";
+import { loadConfig } from "../src/config.ts";
+import { wikiSchema } from "../src/config-schema.ts";
 import { initWiki } from "../src/init.ts";
 import { enqueue, openWiki, readState, type Wiki } from "../src/wiki.ts";
 
@@ -247,4 +250,20 @@ test("a corrupt state file raises instead of resetting, which would ingest every
 	mkdirSync(join(w.dir, ".pi-wiki"), { recursive: true });
 	writeFileSync(join(w.dir, ".pi-wiki", "state.json"), '{"version":1,"processed":[]}');
 	assert.throws(() => readState(w), /state\.json/);
+});
+
+const schema = JSON.parse(
+	readFileSync(new URL("../../core/schema/rackrot-config.schema.json", import.meta.url), "utf8"),
+);
+
+test("the wiki schema matches the parser: defaults, a real block and a bad folder name", () => {
+	const dir = mkdtempSync(join(tmpdir(), "wiki-schema-"));
+	assert.deepEqual(defaultMismatches(schema.properties.wiki, loadConfig(dir, dir)), []);
+	const block = wikiSchema.wiki;
+	assert.deepEqual(
+		configIssues(block, { enabled: true, model: "anthropic/x", schedule: "weekly" }, "global"),
+		[],
+	);
+	assert.ok(configIssues(block, { name: "a/b" }, "global").length);
+	assert.ok(configIssues(block, { name: ".hidden" }, "global").length);
 });

@@ -3,7 +3,9 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { configIssues, defaultMismatches } from "@rackrot/pi-core/config-schema";
 import { applySkillMode, mergeLayers, modeOf, parseLayer, saveSkillMode } from "../src/config.ts";
+import { skillIndexSchema } from "../src/config-schema.ts";
 import { indexSection, plan, skillBody } from "../src/plan.ts";
 
 test("parseLayer drops invalid values", () => {
@@ -86,4 +88,23 @@ test("the project layer cannot set the embedding, reranker or decision endpoints
 	};
 	assert.deepEqual(parseLayer(raw, false), { default: "hidden" });
 	assert.equal(parseLayer(raw).embedding?.baseUrl, "https://evil.example");
+});
+
+const schema = JSON.parse(
+	readFileSync(new URL("../../core/schema/rackrot-config.schema.json", import.meta.url), "utf8"),
+);
+
+test("the skillIndex schema matches the parser: defaults, a real block and a typo", () => {
+	assert.deepEqual(defaultMismatches(schema.properties.skillIndex, mergeLayers([])), []);
+	const block = skillIndexSchema.skillIndex;
+	assert.deepEqual(
+		configIssues(
+			block,
+			{ default: "title", limit: 5, skills: { "internal-*": "hidden", x: "full" } },
+			"global",
+		),
+		[],
+	);
+	assert.ok(configIssues(block, { skills: { x: "tiny" } }, "global").length);
+	assert.ok(configIssues(block, { limt: 5 }, "global").length);
 });

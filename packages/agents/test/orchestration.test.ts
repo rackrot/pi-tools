@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { configIssues, defaultMismatches } from "@rackrot/pi-core/config-schema";
+import { agentsSchema } from "../src/config-schema.ts";
 import { DEFAULT_DENIED, parseRaw, resolve } from "../src/orchestration/config.ts";
 import { decide } from "../src/orchestration/index.ts";
 
@@ -37,4 +40,24 @@ test("off, no Agent tool, and subagent sessions get nothing", () => {
 		assert.equal(d.section, undefined);
 		assert.equal(d.blocked.size, 0);
 	}
+});
+
+const schema = JSON.parse(
+	readFileSync(new URL("../../core/schema/rackrot-config.schema.json", import.meta.url), "utf8"),
+);
+
+test("the orchestration and agentOverrides schemas match the parsers", () => {
+	assert.deepEqual(defaultMismatches(schema.properties.orchestration, resolve([])), []);
+	const overrides = agentsSchema.agentOverrides;
+	assert.deepEqual(
+		configIssues(
+			overrides,
+			{ Explore: { model: "p/m", thinking: "off", maxTurns: 5, lock: true } },
+			"global",
+		),
+		[],
+	);
+	assert.ok(configIssues(overrides, { Explore: { thinking: "extreme" } }, "global").length);
+	assert.ok(configIssues(overrides, { Explore: { maxTurn: 5 } }, "global").length);
+	assert.ok(configIssues(agentsSchema.orchestration, { level: "loud" }, "global").length);
 });

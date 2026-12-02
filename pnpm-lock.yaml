@@ -41,6 +41,9 @@ importers:
       '@tintinweb/pi-subagents':
         specifier: '*'
         version: 0.26.3(@earendil-works/pi-ai@1.7.0(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.1))(@earendil-works/pi-coding-agent@1.7.0(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.23.1))(@earendil-works/pi-tui@1.7.0)(typebox@1.4.7)
+      typebox:
+        specifier: '*'
+        version: 1.4.7
     devDependencies:
       '@rackrot/pi-core':
         specifier: workspace:*
@@ -95,6 +98,9 @@ importers:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
         version: 1.7.0(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.23.1)
+      typebox:
+        specifier: '*'
+        version: 1.4.7
     devDependencies:
       '@rackrot/pi-core':
         specifier: workspace:*
