@@ -2,22 +2,26 @@ import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { checkWrite } from "./decide.ts";
 import { type Entry, transcriptOf } from "./digest.ts";
-import { parseNote, TYPES } from "./note.ts";
+import { IMPORTANCE_GUIDE, normalizeTags, parseNote, TYPES } from "./note.ts";
 import { summary } from "./overview.ts";
 import type { Summarize } from "./summary.ts";
 import { type Memory, memoryWrite, noteTarget, type WriteParams } from "./tools.ts";
-import { projectRel, walkMarkdown } from "./vault.ts";
+import { archiveRel, projectRel, type Tier, walkMarkdown } from "./vault.ts";
 
 const KINDS = ["decision", "lesson", "rule", "fact"] as const;
 const EXISTING_MAX = 80;
+const TAGS_MAX = 50;
 
 export const CAPTURE_SYSTEM = (max: number) =>
 	[
 		"You extract durable memories from a coding-agent session transcript, for a project's long-term notes.",
-		`Reply with JSON only: {"notes":[{"title":"...","type":"decision|lesson|rule|fact","body":"...","supersedes":"path"}]}. At most ${max} notes; {"notes":[]} when nothing qualifies, which is the usual case.`,
+		`Reply with JSON only: {"notes":[{"title":"...","type":"decision|lesson|rule|fact","body":"...","tier":"project|user|global","importance":3,"tags":["topic"],"supersedes":"path"}]}. At most ${max} notes; {"notes":[]} when nothing qualifies, which is the usual case.`,
 		"Keep only: decisions with their reasons (and rejected alternatives), lessons and root causes of problems, and rules, conventions or preferences the user stated.",
 		"Never keep: status, progress, next steps, what was merely done, anything obvious from the code, anything already in the existing notes, secrets or credentials.",
 		"One fact per note. Title: short noun phrase. Body: at most 600 characters, with the reason. Use absolute dates only if the transcript gives them.",
+		'"tier": project (default) for facts about this repo; user for the user\'s own preferences about how work should be done; global for tools or environment facts that hold in every project.',
+		`"importance": ${IMPORTANCE_GUIDE}.`,
+		'"tags": up to 3 short kebab-case topic tags; reuse the existing tags listed below when they fit.',
 		'"supersedes": the path of an existing note this one replaces because a decision was reversed; omit otherwise.',
 	].join("\n");
 
@@ -25,11 +29,14 @@ interface Proposal {
 	title: string;
 	type: (typeof KINDS)[number];
 	body: string;
+	tier: Tier;
+	importance?: number;
+	tags: string[];
 	supersedes?: string;
 }
 
-export const capturePrompt = (existing: string[], transcript: string) =>
-	`Existing notes:\n${existing.join("\n") || "(none)"}\n\nTranscript:\n\n${transcript}`;
+export const capturePrompt = (existing: string[], transcript: string, tags: string[] = []) =>
+	`Existing notes:\n${existing.join("\n") || "(none)"}\n\nExisting tags: ${tags.join(", ") || "(none)"}\n\nTranscript:\n\n${transcript}`;
 
 /** The notes in a reply, or none when it is not the requested JSON. Invalid entries are dropped. */
 export function parseProposals(reply: string, max: number): Proposal[] {
@@ -47,7 +54,7 @@ export function parseProposals(reply: string, max: number): Proposal[] {
 	const out: Proposal[] = [];
 	for (const n of list) {
 		if (!n || typeof n !== "object") continue;
-		const { title, type, body, supersedes } = n as Record<string, unknown>;
+		const { title, type, body, supersedes, tier, importance, tags } = n as Record<string, unknown>;
 		if (typeof title !== "string" || !title.trim() || title.length > 120) continue;
 		if (typeof body !== "string" || !body.trim() || body.length > 1500) continue;
 		if (!KINDS.includes(type as never) || !TYPES.includes(type as never)) continue;
@@ -55,6 +62,12 @@ export function parseProposals(reply: string, max: number): Proposal[] {
 			title: title.trim(),
 			type: type as Proposal["type"],
 			body: body.trim(),
+			tier: tier === "user" || tier === "global" ? tier : "project",
+			...(typeof importance === "number" &&
+				Number.isInteger(importance) &&
+				importance >= 1 &&
+				importance <= 5 && { importance }),
+			tags: normalizeTags(tags),
 			...(typeof supersedes === "string" && supersedes ? { supersedes } : {}),
 		});
 		if (out.length >= max) break;
@@ -75,6 +88,13 @@ function existingNotes(m: Memory): string[] {
 	return lines;
 }
 
+/** The most used tags among unarchived notes, for the model to reuse. */
+const vaultTags = (m: Memory) =>
+	m.index
+		.tagCounts((p) => !p.startsWith(`${archiveRel(m.cfg)}/`))
+		.slice(0, TAGS_MAX)
+		.map(([t]) => t);
+
 /**
  * Asks the model for notes worth keeping from the transcript after `m.capture.cursor`, and writes
  * them through the same path as `memory_write` (secret scan, near-duplicate refusal, decision
@@ -93,7 +113,10 @@ export async function captureNotes(
 	const { text, userMessages } = transcriptOf(fresh);
 	if (!userMessages) return "no capture: nothing new";
 
-	const reply = await call(CAPTURE_SYSTEM(cfg.maxNotes), capturePrompt(existingNotes(m), text));
+	const reply = await call(
+		CAPTURE_SYSTEM(cfg.maxNotes),
+		capturePrompt(existingNotes(m), text, vaultTags(m)),
+	);
 	m.capture.cursor = last;
 
 	const written: string[] = [];
@@ -102,10 +125,15 @@ export async function captureNotes(
 			title: p.title,
 			type: p.type,
 			body: p.body,
-			scope: "project",
+			scope: p.tier,
 			source: "session",
-			inbox: cfg.mode === "stage",
-			...(p.supersedes && cfg.mode === "auto" ? { supersedes: [p.supersedes] } : {}),
+			...(p.importance && { importance: p.importance }),
+			...(p.tags.length && { tags: p.tags }),
+			// User and Global notes reach every project, so a human reviews them whatever the mode.
+			inbox: cfg.mode === "stage" || p.tier !== "project",
+			...(p.supersedes && cfg.mode === "auto" && p.tier === "project"
+				? { supersedes: [p.supersedes] }
+				: {}),
 		};
 		try {
 			const rel = noteTarget(m, params).rel;

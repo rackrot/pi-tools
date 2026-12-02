@@ -22,7 +22,7 @@ import { digestSession } from "../src/digest.ts";
 import { GitSync } from "../src/git.ts";
 import { buildInjection, injectionFor, resetInjection } from "../src/inject.ts";
 import { migrateLayout } from "../src/migrate.ts";
-import { findSecret, hashText, serializeNote } from "../src/note.ts";
+import { findSecret, hashText, importance, parseNote, serializeNote } from "../src/note.ts";
 import { INDEX_END, INDEX_START } from "../src/overview.ts";
 import { summarizeProject } from "../src/summary.ts";
 import {
@@ -155,6 +155,41 @@ test("migration without a decision model puts every loose note in Global and fla
 		),
 		/re-tier\? \[\[Likes tabs\]\]/,
 	);
+});
+
+test("importance and tags are stored normalised, kept on update, and counted by the index", async () => {
+	const { m, root } = await setup();
+	const file = join(root, "Agent", "Global", "Deploy uses blue green.md");
+	memoryWrite(m, note({ importance: 4, tags: ["Deploy Ops", "deploy-ops", "CI", "a", "b"] }));
+	const fm = parseNote(readFileSync(file, "utf8")).fm;
+	assert.equal(fm.importance, 4);
+	assert.deepEqual(fm.tags, ["deploy-ops", "ci", "a"]);
+	memoryRead(m, "Agent/Global/Deploy uses blue green.md");
+	memoryWrite(m, note({ body: "Changed body, same metadata." }));
+	assert.deepEqual(parseNote(readFileSync(file, "utf8")).fm.tags, ["deploy-ops", "ci", "a"]);
+	assert.deepEqual(m.index.tagCounts()[0], ["a", 1]);
+	assert.equal(importance({ importance: "high" }), 3);
+});
+
+test("capture of a user-tier note is staged in User/Inbox even in auto mode", async () => {
+	const { m, root } = await setup();
+	const entries = [{ id: "1", type: "message", message: { role: "user", content: "I like tabs" } }];
+	const reply = JSON.stringify({
+		notes: [
+			{
+				title: "Likes tabs",
+				type: "rule",
+				body: "Use tabs.",
+				tier: "user",
+				importance: 5,
+				tags: ["Style"],
+			},
+		],
+	});
+	await captureNotes(m, async () => reply, entries);
+	const text = readFileSync(join(root, "Agent", "User", "Inbox", "Likes tabs.md"), "utf8");
+	assert.match(text, /importance: 5/);
+	assert.match(text, /- style/);
 });
 
 test("stale-write guard and vault boundaries", async () => {

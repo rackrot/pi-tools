@@ -97,3 +97,32 @@ export function similarity(a: string, b: string): number {
 
 /** A new note this similar (word sets of title and body) to an existing one is refused as a duplicate. */
 export const DUPLICATE_THRESHOLD = 0.6;
+
+/** The 1-5 importance scale, shared by the tool description and the capture and judge prompts. */
+export const IMPORTANCE_GUIDE =
+	"importance 1-5: 1 = specifics of code that changes often (paths, function names, line numbers); 2 = short-lived task context; 3 = project decision or fact (default); 4 = durable convention or constraint; 5 = user preference stated repeatedly across sessions or repos";
+
+/** A note's importance: an integer 1-5, or 3 when missing or invalid. */
+export function importance(fm: Frontmatter): number {
+	const v = fm.importance;
+	return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 5 ? v : 3;
+}
+
+export const MAX_TAGS = 3;
+
+/** Kebab-case, deduplicated tags, at most MAX_TAGS; anything that is not a non-empty string is dropped. */
+export function normalizeTags(tags: unknown): string[] {
+	if (!Array.isArray(tags)) return [];
+	const out = new Set<string>();
+	for (const t of tags) {
+		const tag =
+			typeof t === "string"
+				? t
+						.toLowerCase()
+						.replace(/[^\p{L}\p{N}]+/gu, "-")
+						.replace(/^-|-$/g, "")
+				: "";
+		if (tag) out.add(tag);
+	}
+	return [...out].slice(0, MAX_TAGS);
+}

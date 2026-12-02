@@ -136,6 +136,10 @@ background; if they fail, search falls back to BM25 and says so.
 
 Each project's `Overview.md` ends with an auto-generated note index between `<!-- memory:index:start -->` and `<!-- memory:index:end -->` (Decisions, Log newest first, Handoffs, other; summary from frontmatter `summary` or the first body line). It is rebuilt without an LLM after every project `memory_write` and `memory_archive` (which also bumps the frontmatter counter `summary-changes`), and nothing outside the markers is touched.
 
+## Importance and tags
+
+Notes may carry `importance` (integer 1-5; missing means 3) and `tags` (up to 3, kebab-case). Scale: 1 = specifics of code that changes often, 2 = short-lived task context, 3 = project decision or fact, 4 = durable convention or constraint, 5 = user preference stated repeatedly. `memory_write` takes both; an update that omits them keeps the old values. The capture worker proposes a `tier` (project, user or global), importance and tags (reusing the vault's most used tags); user and global captures are always written to that tier's `Inbox/` for review, whatever `capture.mode` is. The search index (outside the vault) gains a `tags` column on first start of this version, filled in place from the files.
+
 ## Summary worker
 
 The prose above the markers is kept up to date by a one-shot, tool-less model call (`callModel` from `@rackrot/pi-core/model-call`, the same mechanism as pi-council). At session end, before the final commit, if the project has at least `summary.minChanges` (default 3) note writes/archives since the last summary, the worker sends the current prose, the note list and the bodies of notes changed since `summarized` (1500 chars each, 12000 total) and replaces the prose, keeping the marker block and frontmatter, resetting `summary-changes` and setting `summarized`. Output is dropped if empty, over ~3000 characters, containing the markers, or matching the secret scan; it is also skipped when a human edited `Overview.md` since the session last saw it or while the call ran. Any failure (timeout, auth, model) is reported and never blocks the final commit or push. A lone Overview commit reads `refresh summary`.

@@ -30,6 +30,10 @@ Notes live in a git-backed Obsidian vault. Humans edit the same files, so treat 
 - `handoff`: unfinished work for the next session. Always project scope (goes in `Handoffs/`); open ones are listed at the start of every session. `status: open` until done, then set it to `done`.
 - `overview`: one per project (`Overview.md`), a short orientation. Update it, don't add more. The note index between the `<!-- memory:index:* -->` markers is automatic, and when `memory.summary.model` is configured a background worker also refreshes the prose above it at session end. Don't hand-maintain that prose unless asked; if you do write it, `memory_read` first, then `memory_write` type `overview` with the marker block kept as is.
 
+## Importance and tags
+
+Optional on `memory_write`: `importance` 1-5 (omit for 3; 1 = fast-changing code specifics, 2 = short-lived task context, 3 = project decision or fact, 4 = durable convention or constraint, 5 = user preference repeated across sessions) and up to 3 kebab-case `tags` (reuse tags that already exist). Omitting them on an update keeps the old values.
+
 ## Scope
 
 Three tiers: `project` notes belong to the current repo; `user` notes are the user's preferences and apply everywhere; `global` notes are tool and environment facts that apply to every project. Notes outside the agent folder are the user's: search and read them (`scope: vault`), never write there. Retire notes with `memory_archive`; nothing is deleted. Notes are committed automatically (on a timer and at session end); call `memory_sync` only when the user asks to sync now.

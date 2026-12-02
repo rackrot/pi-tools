@@ -9,7 +9,7 @@ import {
 	type Reranker,
 	toBlob,
 } from "@rackrot/pi-core/retrieval";
-import { hashText, parseNote, supersededBy } from "./note.ts";
+import { hashText, normalizeTags, parseNote, supersededBy } from "./note.ts";
 import { walkMarkdown } from "./vault.ts";
 
 export interface NoteRow {
@@ -20,6 +20,9 @@ export interface NoteRow {
 	/** Title of the note that replaced this one; set by `searchNotes`. */
 	supersededBy?: string;
 }
+
+/** Space-joined normalised tags from a note's frontmatter. */
+const tagsOf = (text: string) => normalizeTags(parseNote(text).fm.tags).join(" ");
 
 /** Who replaced the note at this vault-relative path, read from its frontmatter on disk. */
 export function readSupersededBy(root: string, rel: string): string | undefined {
@@ -74,6 +77,36 @@ export class VaultIndex {
 			this.#db.exec("DELETE FROM notes; DELETE FROM notes_fts; DELETE FROM meta");
 			this.#db.prepare("INSERT INTO meta (root) VALUES (?)").run(root);
 		}
+		this.#migrate();
+	}
+
+	/** Schema changes since the first release, one step per `user_version`. */
+	#migrate() {
+		const { user_version: v } = this.#db.prepare("PRAGMA user_version").get() as {
+			user_version: number;
+		};
+		if (v < 1) {
+			this.#db.exec("ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT ''");
+			// Existing rows are filled from their files, so no note is re-embedded.
+			const set = this.#db.prepare("UPDATE notes SET tags = ? WHERE path = ?");
+			for (const r of this.#db.prepare("SELECT path FROM notes").all() as { path: string }[])
+				try {
+					set.run(tagsOf(readFileSync(join(this.root, r.path), "utf8")), r.path);
+				} catch {} // a file removed since: the next sync drops the row
+			this.#db.exec("PRAGMA user_version = 1");
+		}
+	}
+
+	/** Tag counts over notes accepted by `accept`, most used first. */
+	tagCounts(accept: (path: string) => boolean = () => true): [string, number][] {
+		const counts = new Map<string, number>();
+		for (const r of this.#db.prepare("SELECT path, tags FROM notes WHERE tags != ''").all() as {
+			path: string;
+			tags: string;
+		}[])
+			if (accept(r.path))
+				for (const t of r.tags.split(" ")) counts.set(t, (counts.get(t) ?? 0) + 1);
+		return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 	}
 
 	close() {
@@ -112,15 +145,16 @@ export class VaultIndex {
 			return;
 		}
 		const { fmText, body } = parseNote(text);
+		const tags = tagsOf(text);
 		const title = rel.split("/").at(-1)?.replace(/\.md$/, "") ?? rel;
 		const { id } = this.#db
 			.prepare(`
-				INSERT INTO notes (path, title, body, mtime_ms, content_hash) VALUES (?, ?, ?, ?, ?)
+				INSERT INTO notes (path, title, body, mtime_ms, content_hash, tags) VALUES (?, ?, ?, ?, ?, ?)
 				ON CONFLICT (path) DO UPDATE SET title = excluded.title, body = excluded.body,
-					mtime_ms = excluded.mtime_ms, content_hash = excluded.content_hash,
+					mtime_ms = excluded.mtime_ms, content_hash = excluded.content_hash, tags = excluded.tags,
 					embedding = NULL, embed_model = NULL
 				RETURNING id`)
-			.get(rel, title, body, mtime, hash) as { id: number };
+			.get(rel, title, body, mtime, hash, tags) as { id: number };
 		this.#db.prepare("DELETE FROM notes_fts WHERE rowid = ?").run(id);
 		this.#db
 			.prepare("INSERT INTO notes_fts (rowid, title, frontmatter, body) VALUES (?, ?, ?, ?)")

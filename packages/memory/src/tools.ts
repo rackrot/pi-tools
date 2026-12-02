@@ -19,7 +19,9 @@ import {
 	DUPLICATE_THRESHOLD,
 	findSecret,
 	hashText,
+	IMPORTANCE_GUIDE,
 	type NoteType,
+	normalizeTags,
 	parseNote,
 	safeName,
 	serializeNote,
@@ -221,6 +223,10 @@ export interface WriteParams {
 	supersedes?: string[];
 	/** Frontmatter `source`; default "agent". */
 	source?: string;
+	/** 1-5, see IMPORTANCE_GUIDE; an update without it keeps the note's value. */
+	importance?: number;
+	/** At most three; normalised to kebab-case. An update without them keeps the note's tags. */
+	tags?: string[];
 	/** Write to the tier's Inbox/ instead of the type's folder, for review. */
 	inbox?: boolean;
 }
@@ -346,6 +352,12 @@ export function memoryWrite(m: Memory, p: WriteParams): string {
 	if (old.length) fm.supersedes = old.map((o) => `[[${posix.basename(o.rel, ".md")}]]`);
 	if (m.sessionId) fm.session = m.sessionId;
 	if (p.pin !== undefined) fm.pin = p.pin;
+	if (p.importance !== undefined) fm.importance = p.importance;
+	if (p.tags !== undefined) {
+		const tags = normalizeTags(p.tags);
+		if (tags.length) fm.tags = tags;
+		else delete fm.tags;
+	}
 	const status = p.status ?? (p.type === "handoff" && !fm.status ? "open" : undefined);
 	if (status) fm.status = status;
 
@@ -460,6 +472,14 @@ export function registerTools(pi: ExtensionAPI, get: (cwd: string) => Promise<Me
 			pin: Type.Optional(Type.Boolean({ description: "Inject into every session" })),
 			status: Type.Optional(
 				Type.Union([Type.Literal("open"), Type.Literal("done")], { description: "For handoffs" }),
+			),
+			importance: Type.Optional(
+				Type.Integer({ minimum: 1, maximum: 5, description: IMPORTANCE_GUIDE }),
+			),
+			tags: Type.Optional(
+				Type.Array(Type.String(), {
+					description: "Up to 3 short kebab-case topic tags; reuse tags already in the vault",
+				}),
 			),
 			links: Type.Optional(Type.Array(Type.String(), { description: "Titles of related notes" })),
 			supersedes: Type.Optional(
