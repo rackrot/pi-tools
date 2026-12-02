@@ -5,8 +5,9 @@ Approved plan. Package: `packages/memory`. Ships as **2.0.0** (C2 is a breaking 
 ## Status
 
 - Done: C1 (25c4db0), C2 (2a2a119), C3 (4511063), C4 (70c6093), C5 (ef994fb), C6 (f636371), C7 (ee896dd)
-- In progress: C8
-- Left: C8–C11, end smoke run
+- Also done: C8 (9c1429d), C9 (fe7a464), C10+C11 (bbdf620), smoke-run fixes (8e7b010)
+- Final review fixes (76d5e09); alias support in callModel (2d7a23e, separate change)
+- Left: nothing planned. Not pushed.
 
 ## Outcome
 
