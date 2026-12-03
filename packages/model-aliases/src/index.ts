@@ -1,17 +1,17 @@
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { registerConfigSection } from "@rackrot/pi-core/config-ui";
-import { ALIAS_PROVIDER, usableEntries as usable } from "@rackrot/pi-core/model-alias";
-import { loadConfig } from "@rackrot/pi-core/model-alias/config";
+import { record } from "@rackrot/pi-core/usage";
+import { loadConfig } from "./config.ts";
+import { ALIAS_PROVIDER, usableEntries as usable } from "./resolve.ts";
 import {
 	failoverMessage,
 	isExhausted,
 	isUsageLimitError,
 	parseEntry,
 	pickEntry,
-} from "@rackrot/pi-core/model-alias/select";
-import { clearExhausted, loadState, markExhausted } from "@rackrot/pi-core/model-alias/state";
-import { record } from "@rackrot/pi-core/usage";
+} from "./select.ts";
+import { clearExhausted, loadState, markExhausted } from "./state.ts";
 
 const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh"] as const;
 

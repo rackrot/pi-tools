@@ -14,9 +14,6 @@
 		"packages/core": {
 			"component": "pi-core"
 		},
-		"packages/model-aliases": {
-			"component": "pi-model-aliases"
-		},
 		"packages/skill-index": {
 			"component": "pi-skill-index"
 		},

@@ -2,16 +2,16 @@
 	"name": "@rackrot/pi-model-aliases",
 	"version": "0.4.0",
 	"description": "Model aliases with automatic account/provider failover when usage runs out",
+	"private": true,
 	"type": "module",
 	"keywords": [
 		"pi-package",
 		"pi-extension"
 	],
+	"scripts": {
+		"test": "node --test test/*.test.ts"
+	},
 	"license": "MIT",
-	"files": [
-		"src",
-		"README.md"
-	],
 	"pi": {
 		"extensions": [
 			"./src/index.ts"
@@ -20,13 +20,11 @@
 	"peerDependencies": {
 		"@earendil-works/pi-ai": "*",
 		"@earendil-works/pi-coding-agent": "*",
-		"@rackrot/pi-core": "*"
+		"@rackrot/pi-core": "*",
+		"typebox": "*"
 	},
 	"devDependencies": {
 		"@rackrot/pi-core": "workspace:*"
-	},
-	"publishConfig": {
-		"access": "public"
 	},
 	"repository": {
 		"type": "git",

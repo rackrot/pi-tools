@@ -17,7 +17,6 @@ Restart pi (or run `/reload`) after installing. Pin a version with `npm:@rackrot
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
 | [`@rackrot/pi-core`](packages/core)                   | Core extension to always install (fixes Anthropic `prefix_binding_mismatch` thinking-block warnings), plus shared utilities          | `pi install npm:@rackrot/pi-core`          |
 | [`@rackrot/pi-bifrost`](packages/bifrost)             | Bifrost gateway as one pi provider (chat, responses, decision models), model facts filled from models.dev                            | `pi install npm:@rackrot/pi-bifrost`       |
-| [`@rackrot/pi-model-aliases`](packages/model-aliases) | Model aliases with automatic account/provider failover when usage runs out                                                           | `pi install npm:@rackrot/pi-model-aliases` |
 | [`@rackrot/pi-skill-index`](packages/skill-index)     | Per-skill system-prompt exposure levels and a BM25 `skill_search` tool                                                               | `pi install npm:@rackrot/pi-skill-index`   |
 | [`@rackrot/pi-skills`](packages/skills)               | 170 skills imported from claude-plugins and adapted for pi                                                                           | `pi install npm:@rackrot/pi-skills`        |
 | [`@rackrot/pi-agents`](packages/agents)               | Curated [pi-subagents](https://github.com/tintinweb/pi-subagents) agents with settings-driven model/thinking overrides               | `pi install npm:@rackrot/pi-agents`        |
@@ -39,11 +38,12 @@ Each package README documents its configuration (usually in `~/.pi/agent/setting
   `skillIndex.default` to `title` or `hidden`.
 - **`pi-agents`** requires [`@tintinweb/pi-subagents`](https://github.com/tintinweb/pi-subagents).
 - [`skill-evals`](packages/skill-evals) is a private dev tool (not published); run it from a checkout. It makes real model calls on your account.
+- [`model-aliases`](packages/model-aliases) is deprecated and private (not published or released); [`pi-bifrost`](packages/bifrost) replaces it.
 
 ## Try before installing
 
 ```bash
-pi -e npm:@rackrot/pi-model-aliases
+pi -e npm:@rackrot/pi-bifrost
 ```
 
 ## Manage

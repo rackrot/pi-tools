@@ -4,11 +4,10 @@ Define model aliases backed by an ordered list of `provider/model` entries. When
 the active entry runs out of usage, requests move to the next entry automatically, mid-run, with no
 user action. The exhausted entry is remembered across requests and sessions.
 
-## Install
-
-```bash
-pi install npm:@rackrot/pi-model-aliases
-```
+> **Deprecated and private.** This package is no longer released or published; the last npm
+> version is 0.4.0. [`@rackrot/pi-bifrost`](../bifrost) replaces it: configure failover chains in
+> the Bifrost gateway instead. The source stays here for reference and can be loaded from a
+> checkout with `pi -e ./packages/model-aliases`.
 
 ## Config (`~/.pi/agent/rackrot/config.json(c)` or `.pi/rackrot.json(c)`)
 

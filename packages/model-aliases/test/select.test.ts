@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-	failoverMessage,
-	isUsageLimitError,
-	parseEntry,
-	pickEntry,
-} from "../src/model-alias/select.ts";
+import { failoverMessage, isUsageLimitError, parseEntry, pickEntry } from "../src/select.ts";
 
 const E = ["a/m", "b/m", "c/m"];
 
