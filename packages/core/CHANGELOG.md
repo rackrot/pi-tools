@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.12.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.11.0...pi-core-v0.12.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* **core:** remove model alias resolution
+
+### Features
+
+* **bifrost:** add Bifrost gateway provider with models.dev model facts ([70281e3](https://github.com/rackrot/pi-tools/commit/70281e379df235ad07ce52b397f7b887c4b3f528))
+* **core:** add /rackrot-config migrate to drop keys the schema no longer has ([a84b48a](https://github.com/rackrot/pi-tools/commit/a84b48a95e239a5c69cc97ccf8327e40b009392b))
+
+
+### Code Refactoring
+
+* **core:** remove model alias resolution ([7d4f772](https://github.com/rackrot/pi-tools/commit/7d4f77288daf2bba400ddfb3e0014914b6e91bdc))
+
 ## [0.11.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.10.0...pi-core-v0.11.0) (2026-12-03)
 
 
