@@ -45,6 +45,8 @@ One command for every rackrot package's config. With no argument it lists the se
 
 `/rackrot-config check` validates the global and project files against the schema and prints one `file: path: message` line per problem: unknown keys (typos), wrong types and values, and keys set in the project file that only the global file can set (those are ignored). It only reports; loading the config never depends on it.
 
+`/rackrot-config migrate` drops the keys `check` reports as unknown from both files, which is how settings a release removed (such as `modelAliases`) go away. It lists them and asks first; without a UI, run `/rackrot-config migrate --yes`. Comments and every other key are kept. Typos count as unknown, so read the list.
+
 ## Config schema
 
 `schema/rackrot-config.schema.json` is a JSON Schema (draft 7) of the whole rackrot config, every key at every depth, with descriptions and the parsers' defaults. Objects are closed, so an unknown key is an error. Settings that only the global layer reads carry `"x-global-only": true`. Point an editor at it for completion, hover docs and error squiggles (JSONC comments are fine):

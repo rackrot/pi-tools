@@ -17,7 +17,7 @@ import {
 	Text,
 } from "@earendil-works/pi-tui";
 import { configPath, editConfig, readConfig, type Scope } from "./config.ts";
-import { checkConfig, SCHEMA_URL } from "./config-check.ts";
+import { checkConfig, migrateConfig, SCHEMA_URL } from "./config-check.ts";
 import { isObject, type Json, writeTextAtomic } from "./json.ts";
 
 /** SettingsList where left/right step through a setting's fixed values (enter still cycles forward). */
@@ -350,7 +350,7 @@ export function filterPicker(
 export function registerConfigCommand(pi: ExtensionAPI): void {
 	pi.registerCommand("rackrot-config", {
 		description:
-			"Edit rackrot extension config (global or project). Optional section name; `show` prints summaries, `check` validates the files against the schema.",
+			"Edit rackrot extension config (global or project). Optional section name; `show` prints summaries, `check` validates the files against the schema, `migrate` drops keys the schema no longer has.",
 		handler: async (args, ctx) => {
 			const all = [...sections().values()].sort((a, b) => a.label.localeCompare(b.label));
 			const arg = args.trim();
@@ -362,6 +362,29 @@ export function registerConfigCommand(pi: ExtensionAPI): void {
 						: `${files.length ? files.join("\n") : "No config files"}: no problems found.`,
 					problems.length ? "warning" : "info",
 				);
+				return;
+			}
+			if (arg === "migrate" || arg === "migrate --yes") {
+				const found = migrateConfig(ctx.cwd, false);
+				if (!found.length) {
+					ctx.ui.notify("No keys to drop: every key is in the schema.", "info");
+					return;
+				}
+				const list = found.join("\n");
+				const go =
+					arg.endsWith("--yes") ||
+					(ctx.hasUI && (await ctx.ui.confirm("Drop these keys from the config?", list)));
+				if (!go) {
+					ctx.ui.notify(
+						ctx.hasUI
+							? "Nothing dropped."
+							: `${list}\nRun \`/rackrot-config migrate --yes\` to drop them.`,
+						"info",
+					);
+					return;
+				}
+				migrateConfig(ctx.cwd, true);
+				ctx.ui.notify(`Dropped:\n${list}`, "info");
 				return;
 			}
 			if (arg === "show" || !ctx.hasUI) {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { render } from "../../../scripts/build-config-schema.ts";
-import { checkConfig } from "../src/config-check.ts";
+import { checkConfig, migrateConfig } from "../src/config-check.ts";
 import { configIssues } from "../src/config-schema.ts";
 import { coreSchema } from "../src/config-schema-core.ts";
 import { DEFAULT_DECISION } from "../src/decision.ts";
@@ -77,4 +77,25 @@ test("checkConfig reports unknown keys once, with the file, and flags project-la
 		],
 	);
 	assert.deepEqual(checkConfig(join(base, "none"), join(base, "none")).problems, []);
+});
+
+test("migrateConfig lists unknown keys without touching the files, then drops them and keeps the rest", () => {
+	const base = mkdtempSync(join(tmpdir(), "cfg-migrate-"));
+	const agentDir = join(base, "agent");
+	mkdirSync(join(agentDir, "rackrot"), { recursive: true });
+	const file = join(agentDir, "rackrot", "config.jsonc");
+	const text =
+		'{\n "modelAliases": { "a": ["x/y"] },\n "memory": { "autoInjct": true },\n // keep\n "usage": { "enabled": false }\n}\n';
+	writeFileSync(file, text);
+	assert.deepEqual(
+		migrateConfig(base, false, agentDir).map((l) => l.slice(base.length + 1)),
+		["agent/rackrot/config.jsonc: /modelAliases", "agent/rackrot/config.jsonc: /memory/autoInjct"],
+	);
+	assert.equal(readFileSync(file, "utf8"), text);
+	migrateConfig(base, true, agentDir);
+	const after = readFileSync(file, "utf8");
+	assert.match(after, /\/\/ keep/);
+	assert.doesNotMatch(after, /modelAliases|autoInjct/);
+	assert.match(after, /"enabled": false/);
+	assert.deepEqual(migrateConfig(base, false, agentDir), []);
 });
