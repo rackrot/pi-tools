@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.12.0...pi-core-v0.13.0) (2026-12-03)
+
+
+### Features
+
+* **core:** log why tool calls fail and skip tools that do not exist in usage ([20900ba](https://github.com/rackrot/pi-tools/commit/20900ba8ff0b65030fc33ed0ff217a2add6697d2))
+
 ## [0.12.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.11.0...pi-core-v0.12.0) (2026-12-03)
 
 
