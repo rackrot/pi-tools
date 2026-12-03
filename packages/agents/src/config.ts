@@ -4,11 +4,19 @@ import { configPath, readConfig } from "@rackrot/pi-core/config";
 export const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export type ThinkingLevel = (typeof THINKING_LEVELS)[number];
 
-/** Per-agent tuning. Every field is optional; an unset field leaves pi-subagents' own behavior. */
+export const ISOLATION_MODES = ["worktree", "off"] as const;
+export type IsolationMode = (typeof ISOLATION_MODES)[number];
+
+/**
+ * Per-agent tuning. Every field is optional; an unset field leaves pi-subagents' own behavior.
+ * `null` removes the field from the `Agent` call, even one the caller set.
+ */
 export interface Tuning {
-	model?: string;
-	thinking?: ThinkingLevel;
-	maxTurns?: number;
+	model?: string | null;
+	thinking?: ThinkingLevel | null;
+	maxTurns?: number | null;
+	isolated?: boolean | null;
+	isolation?: IsolationMode | null;
 	/** When true, the configured fields override the caller's instead of only filling unset ones. */
 	lock?: boolean;
 }
@@ -26,12 +34,19 @@ export function parseOverrides(raw: unknown): Overrides {
 		if (!value || typeof value !== "object") continue;
 		const v = value as Record<string, unknown>;
 		const t: Tuning = {};
-		if (typeof v.model === "string" && v.model.trim()) t.model = v.model.trim();
-		if (THINKING_LEVELS.includes(v.thinking as ThinkingLevel))
+		if (v.model === null) t.model = null;
+		else if (typeof v.model === "string" && v.model.trim()) t.model = v.model.trim();
+		if (v.thinking === null) t.thinking = null;
+		else if (THINKING_LEVELS.includes(v.thinking as ThinkingLevel))
 			t.thinking = v.thinking as ThinkingLevel;
-		if (typeof v.maxTurns === "number" && Number.isInteger(v.maxTurns) && v.maxTurns >= 1) {
+		if (v.maxTurns === null) t.maxTurns = null;
+		else if (typeof v.maxTurns === "number" && Number.isInteger(v.maxTurns) && v.maxTurns >= 1) {
 			t.maxTurns = v.maxTurns;
 		}
+		if (v.isolated === null || typeof v.isolated === "boolean") t.isolated = v.isolated;
+		if (v.isolation === null) t.isolation = null;
+		else if (ISOLATION_MODES.includes(v.isolation as IsolationMode))
+			t.isolation = v.isolation as IsolationMode;
 		if (typeof v.lock === "boolean") t.lock = v.lock;
 		if (Object.keys(t).length) out[key(name)] = t;
 	}
@@ -49,15 +64,26 @@ export function resolveTuning(name: string, layers: Overrides[]): Tuning {
 export const isLocked = (tuning: Tuning, frontmatter: boolean | undefined): boolean =>
 	tuning.lock ?? frontmatter ?? false;
 
+const CALL_FIELDS = [
+	["model", "model"],
+	["thinking", "thinking"],
+	["maxTurns", "max_turns"],
+	["isolated", "isolated"],
+	["isolation", "isolation"],
+] as const;
+
 /**
- * Sets `model`, `thinking` and `max_turns` of an `Agent` call from `tuning`. Unlocked, fields the
- * caller set are kept; locked, the configured values overwrite them.
+ * Sets `model`, `thinking`, `max_turns`, `isolated` and `isolation` of an `Agent` call from
+ * `tuning`. Unlocked, fields the caller set are kept; locked, the configured values overwrite them.
+ * A `null` field is deleted from the call whether locked or not.
  */
 export function applyTuning(input: Record<string, unknown>, tuning: Tuning, locked: boolean): void {
 	const unset = (v: unknown) => locked || v === undefined || v === null || v === "";
-	if (tuning.model && unset(input.model)) input.model = tuning.model;
-	if (tuning.thinking && unset(input.thinking)) input.thinking = tuning.thinking;
-	if (tuning.maxTurns && unset(input.max_turns)) input.max_turns = tuning.maxTurns;
+	for (const [field, param] of CALL_FIELDS) {
+		const v = tuning[field];
+		if (v === null) delete input[param];
+		else if (v !== undefined && unset(input[param])) input[param] = v;
+	}
 }
 
 /** Index of the highest layer that sets `field` for `name`, or -1. */

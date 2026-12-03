@@ -17,7 +17,7 @@ import {
 } from "./config.ts";
 import orchestration from "./orchestration/index.ts";
 import { openSettings } from "./settings-ui.ts";
-import { agentFrontmatterLock } from "./store.ts";
+import { agentFrontmatterLock, agentsDir, ejectAgent } from "./store.ts";
 
 const PACKAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -81,6 +81,23 @@ export default function (pi: ExtensionAPI) {
 		const layers = loadLayers(PACKAGE_DIR, getAgentDir(), ctx.cwd);
 		const tuning = resolveTuning(input.subagent_type, layers);
 		applyTuning(input, tuning, agentLocked(input.subagent_type, layers, ctx.cwd));
+	});
+
+	pi.registerCommand("agents-eject", {
+		description:
+			"/agents-eject <agent> [global|project] — copy a packaged agent to edit (default: project)",
+		handler: async (args, ctx) => {
+			const [name, scope = "project"] = args.trim().split(/\s+/);
+			try {
+				if (!name || (scope !== "global" && scope !== "project")) {
+					throw new Error("Usage: /agents-eject <agent> [global|project]");
+				}
+				const path = ejectAgent(PACKAGE_DIR, name, agentsDir(scope, getAgentDir(), ctx.cwd));
+				ctx.ui.notify(`Ejected to ${path}. It now overrides the packaged agent.`, "info");
+			} catch (e) {
+				ctx.ui.notify(e instanceof Error ? e.message : String(e), "error");
+			}
+		},
 	});
 
 	registerConfigSection({

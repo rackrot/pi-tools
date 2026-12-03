@@ -1,4 +1,5 @@
 import {
+	copyFileSync,
 	existsSync,
 	mkdirSync,
 	readdirSync,
@@ -206,4 +207,21 @@ export function discoverAgents(
 		if (!seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n);
 	}
 	return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * Copies the packaged agent `name` into `dir` so it can be edited; a local agent of the same name
+ * overrides the packaged one. Returns the new path. Throws if the agent is unknown or `dir` already has it.
+ */
+export function ejectAgent(packageDir: string, name: string, dir: string): string {
+	const src = join(packageDir, "agents", `${name}.md`);
+	if (!/^[\w.-]+$/.test(name) || !existsSync(src)) {
+		const known = agentNamesIn(join(packageDir, "agents")).join(", ");
+		throw new Error(`No packaged agent "${name}". Available: ${known}`);
+	}
+	const dest = join(dir, `${name}.md`);
+	if (existsSync(dest)) throw new Error(`${dest} already exists`);
+	mkdirSync(dir, { recursive: true });
+	copyFileSync(src, dest);
+	return dest;
 }

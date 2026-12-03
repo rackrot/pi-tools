@@ -9,6 +9,7 @@ import {
 	applyOverride,
 	disableContent,
 	discoverAgents,
+	ejectAgent,
 	enableContent,
 	isAgentDisabled,
 	isDisabledContent,
@@ -111,4 +112,15 @@ test("usageCatalog lists agents and workflows but not disabled agents", () => {
 	setAgentEnabled(join(g, "agents"), "Plan", false);
 	const items = usageCatalog(pkg, g, join(root, "p"), []).map((i) => `${i.kind}:${i.name}`);
 	assert.deepEqual(items, ["agent:Explore", "agent:general-purpose", "workflow:review-panel"]);
+});
+
+test("ejectAgent copies a packaged agent and refuses to overwrite or path-escape", () => {
+	const pkg = mkdtempSync(join(tmpdir(), "eject-pkg-"));
+	mkdirSync(join(pkg, "agents"));
+	writeFileSync(join(pkg, "agents", "reviewer.md"), "---\nname: reviewer\n---\nbody\n");
+	const dir = join(mkdtempSync(join(tmpdir(), "eject-dst-")), "agents");
+	const dest = ejectAgent(pkg, "reviewer", dir);
+	assert.equal(readFileSync(dest, "utf8"), "---\nname: reviewer\n---\nbody\n");
+	assert.throws(() => ejectAgent(pkg, "reviewer", dir), /already exists/);
+	assert.throws(() => ejectAgent(pkg, "../x", dir), /No packaged agent/);
 });

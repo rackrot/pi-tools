@@ -101,3 +101,14 @@ test("workflow args: locked agents' settings override the caller's entry", () =>
 		{ agents: { Reviewer: { model: "m", effort: "low", extra: 1 } } },
 	);
 });
+
+test("null removes the field from the call, even a caller-set one; isolation fields apply", () => {
+	const layers = [
+		parseOverrides({ r: { model: "m", isolation: "worktree" } }),
+		parseOverrides({ r: { model: null, isolated: true } }),
+	];
+	const tuning = resolveTuning("r", layers);
+	const input: Record<string, unknown> = { model: "caller/model", isolation: "off" };
+	applyTuning(input, tuning, false);
+	assert.deepEqual(input, { isolation: "off", isolated: true });
+});
