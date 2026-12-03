@@ -2,7 +2,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { readConfigLayers } from "../config.ts";
 import { registerConfigSection } from "../config-ui.ts";
 import { isObject } from "../json.ts";
-import { classifyInput, classifyToolCall } from "./classify.ts";
+import { classifyInput, classifyToolCall, failureDetail } from "./classify.ts";
 import { getUsageDb, openUsage, record, type UsageCtx, writeCatalog } from "./db.ts";
 import { report } from "./report.ts";
 
@@ -98,13 +98,19 @@ export default function usage(pi: ExtensionAPI): void {
 	pi.on("tool_execution_end", (e, ctx) => {
 		const args = calls.get(e.toolCallId);
 		calls.delete(e.toolCallId);
+		// A model can call a tool that does not exist; that is not tool usage.
+		if (!pi.getAllTools().some((t) => t.name === e.toolName)) return;
 		const outcome = { ok: !e.isError, durationMs: e.durationMs };
+		const detail = {
+			...(e.parentToolCallId && { nested: true }),
+			...(e.isError && failureDetail(e.toolName, e.result)),
+		};
 		record(
 			{
 				kind: "tool",
 				name: e.toolName,
 				...outcome,
-				detail: e.parentToolCallId ? { nested: true } : undefined,
+				detail: Object.keys(detail).length ? detail : undefined,
 			},
 			ctx,
 		);

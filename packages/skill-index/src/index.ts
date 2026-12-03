@@ -219,7 +219,12 @@ export default function (pi: ExtensionAPI) {
 					kind: "search",
 					name: "skill_search",
 					source: "skill-index",
-					detail: { offered: hits.map((s) => s.name), failedStages: errors.length },
+					detail: {
+						offered: hits.map((s) => s.name),
+						failedStages: errors.length,
+						// Each error starts with its stage name, such as "reranker: ...".
+						...(errors.length && { errors: errors.map((e) => e.slice(0, 160)) }),
+					},
 				},
 				ctx,
 			);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classifyToolCall } from "../src/usage/classify.ts";
+import { classifyToolCall, failureDetail } from "../src/usage/classify.ts";
 import {
 	closeUsage,
 	openUsage,
@@ -74,4 +74,15 @@ test("record takes the session from the ctx it is given and never throws", () =>
 	);
 	closeUsage();
 	record({ kind: "tool", name: "x" }, ctx("a"));
+});
+
+test("a failed bash call logs only its exit code; other tools log their first message line", () => {
+	const res = (text: string) => ({ content: [{ type: "text", text }] });
+	assert.deepEqual(failureDetail("bash", res("secret output\n\nCommand exited with code 2")), {
+		exit: 2,
+	});
+	assert.deepEqual(failureDetail("bash", res("Command timed out")), {});
+	assert.deepEqual(failureDetail("edit", res("Could not find the text\nmore")), {
+		error: "Could not find the text",
+	});
 });
