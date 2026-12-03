@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classify } from "../src/guard.ts";
+import { ALL_ON, classify } from "../src/guard.ts";
 
 test("git is blocked once per exact command, then allowed on resend", () => {
 	const seen = new Set<string>();
@@ -62,4 +62,11 @@ test("--ignore-working-copy is blocked on mutating jj commands only", () => {
 	assert.equal(classify("jj --ignore-working-copy log", new Set()).kind, "allow");
 	assert.equal(classify("jj op log --ignore-working-copy", new Set()).kind, "allow");
 	assert.equal(classify("jj describe --ignore-working-copy -m x", new Set()).kind, "block");
+});
+
+test("a disabled guard lets its command through while the others still fire", () => {
+	const off = { ...ALL_ON, confirmPush: false };
+	assert.equal(classify("jj git push", new Set(), off).kind, "allow");
+	assert.equal(classify("jj util gc", new Set(), off).kind, "confirm");
+	assert.equal(classify("git status", new Set(), { ...ALL_ON, gitNudge: false }).kind, "allow");
 });

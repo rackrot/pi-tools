@@ -2211,6 +2211,50 @@
 			},
 			"additionalProperties": false,
 			"description": "Orchestrator mode for the main session."
+		},
+		"jj": {
+			"type": "object",
+			"properties": {
+				"guards": {
+					"type": "object",
+					"properties": {
+						"gitNudge": {
+							"type": "boolean",
+							"default": true,
+							"description": "Block the first send of a git command in a jj repo."
+						},
+						"confirmPush": {
+							"type": "boolean",
+							"default": true,
+							"description": "Ask before `jj git push`."
+						},
+						"confirmOpRewrite": {
+							"type": "boolean",
+							"default": true,
+							"description": "Ask before `jj op restore` and `jj op abandon`."
+						},
+						"confirmDestructive": {
+							"type": "boolean",
+							"default": true,
+							"description": "Ask before `jj util gc` and `jj workspace forget`."
+						},
+						"confirmIgnoreImmutable": {
+							"type": "boolean",
+							"default": true,
+							"description": "Ask before `--ignore-immutable`."
+						},
+						"blockIgnoreWorkingCopy": {
+							"type": "boolean",
+							"default": true,
+							"description": "Block `--ignore-working-copy` on mutating jj commands."
+						}
+					},
+					"additionalProperties": false,
+					"description": "Which bash guards run in a jj repository. All on by default."
+				}
+			},
+			"additionalProperties": false,
+			"description": "Jujutsu (jj) support."
 		}
 	},
 	"additionalProperties": false

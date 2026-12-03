@@ -7,6 +7,7 @@ import { buildSchema, type Fragment } from "../packages/core/src/config-schema.t
 import { coreSchema } from "../packages/core/src/config-schema-core.ts";
 import { councilSchema } from "../packages/council/src/config-schema.ts";
 import { forgejoMcpSchema } from "../packages/forgejo-mcp/src/config-schema.ts";
+import { jjSchema } from "../packages/jj/src/config-schema.ts";
 import { memorySchema } from "../packages/memory/src/config-schema.ts";
 import { researchSchema } from "../packages/research/src/config-schema.ts";
 import { skillIndexSchema } from "../packages/skill-index/src/config-schema.ts";
@@ -22,6 +23,7 @@ export const FRAGMENTS: Fragment[] = [
 	councilSchema,
 	forgejoMcpSchema,
 	agentsSchema,
+	jjSchema,
 ];
 /** True once every package has a fragment, so unknown top-level keys are typos. */
 export const STRICT = true;

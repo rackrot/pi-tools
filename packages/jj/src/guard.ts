@@ -32,12 +32,30 @@ const VALUE_FLAGS = new Set([
 	"--color",
 ]);
 
-const CONFIRM = [
-	["git", "push"],
-	["op", "restore"],
-	["op", "abandon"],
-	["util", "gc"],
-	["workspace", "forget"],
+export type GuardName =
+	| "gitNudge"
+	| "confirmPush"
+	| "confirmOpRewrite"
+	| "confirmDestructive"
+	| "confirmIgnoreImmutable"
+	| "blockIgnoreWorkingCopy";
+export type Guards = Record<GuardName, boolean>;
+export const GUARD_NAMES: GuardName[] = [
+	"gitNudge",
+	"confirmPush",
+	"confirmOpRewrite",
+	"confirmDestructive",
+	"confirmIgnoreImmutable",
+	"blockIgnoreWorkingCopy",
+];
+export const ALL_ON = Object.fromEntries(GUARD_NAMES.map((n) => [n, true])) as Guards;
+
+const CONFIRM: [GuardName, string[]][] = [
+	["confirmPush", ["git", "push"]],
+	["confirmOpRewrite", ["op", "restore"]],
+	["confirmOpRewrite", ["op", "abandon"]],
+	["confirmDestructive", ["util", "gc"]],
+	["confirmDestructive", ["workspace", "forget"]],
 ];
 
 const READ_ONLY = new Set([
@@ -169,21 +187,21 @@ function jjFlags(args: string[]): string[] {
 	return flags;
 }
 
-function jjVerdict(args: string[]): Verdict {
+function jjVerdict(args: string[], on: Guards): Verdict {
 	const sub = jjSubcommand(args);
 	const flags = jjFlags(args);
 	const readOnly = READ_ONLY.has(sub[0] ?? "") || READ_ONLY_PAIRS.has(sub.join(" "));
-	if (flags.includes("--ignore-working-copy") && !readOnly) {
+	if (on.blockIgnoreWorkingCopy && flags.includes("--ignore-working-copy") && !readOnly) {
 		return {
 			kind: "block",
 			reason:
 				"--ignore-working-copy skips the snapshot, so this would act on a stale working copy. Drop the flag.",
 		};
 	}
-	if (flags.includes("--ignore-immutable")) {
+	if (on.confirmIgnoreImmutable && flags.includes("--ignore-immutable")) {
 		return { kind: "confirm", reason: "--ignore-immutable rewrites commits jj protects." };
 	}
-	if (CONFIRM.some((c) => c.every((w, i) => sub[i] === w))) {
+	if (CONFIRM.some(([g, c]) => on[g] && c.every((w, i) => sub[i] === w))) {
 		return {
 			kind: "confirm",
 			reason: `jj ${sub.join(" ")} is hard to undo and needs your approval.`,
@@ -197,14 +215,14 @@ function jjVerdict(args: string[]): Verdict {
  * the first time a git command is sent it is blocked with a reminder, an identical resend passes.
  * jj confirmations are not remembered; they ask every time.
  */
-export function classify(command: string, seen: Set<string>): Verdict {
+export function classify(command: string, seen: Set<string>, on: Guards = ALL_ON): Verdict {
 	const calls = simpleCommands(command);
 	for (const words of calls) {
 		if (base(words[0] ?? "") !== "jj") continue;
-		const v = jjVerdict(words.slice(1));
+		const v = jjVerdict(words.slice(1), on);
 		if (v.kind !== "allow") return v;
 	}
-	if (calls.some((w) => base(w[0] ?? "") === "git")) {
+	if (on.gitNudge && calls.some((w) => base(w[0] ?? "") === "git")) {
 		const key = command.trim().replace(/\s+/g, " ");
 		if (!seen.has(key)) {
 			seen.add(key);

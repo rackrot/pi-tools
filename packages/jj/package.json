@@ -22,7 +22,9 @@
 		]
 	},
 	"peerDependencies": {
-		"@earendil-works/pi-coding-agent": "*"
+		"@earendil-works/pi-coding-agent": "*",
+		"typebox": "*",
+		"@rackrot/pi-core": "*"
 	},
 	"publishConfig": {
 		"access": "public"
@@ -36,6 +38,7 @@
 		"shell-quote": "^1.12.0"
 	},
 	"devDependencies": {
+		"@rackrot/pi-core": "workspace:*",
 		"@types/shell-quote": "^1.7.5"
 	}
 }

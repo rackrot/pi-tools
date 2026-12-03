@@ -11,6 +11,8 @@ In a directory with a `.jj` ancestor:
 - **Git nudge:** the first time a `git` command is sent (also behind `&&`, `env`, `bash -c`), it is blocked with a reminder to use jj. Sending the identical command again lets it through. State resets each session.
 - **Confirmations:** `jj git push`, `op restore`, `op abandon`, `util gc`, `workspace forget` and `--ignore-immutable` ask the user first (blocked when there is no UI). `--ignore-working-copy` on a mutating jj command is blocked.
 
+- **Config:** each guard can be switched off under `jj.guards` in the rackrot config (`/rackrot-config`, section "Jujutsu guards"; project overrides global): `gitNudge`, `confirmPush`, `confirmOpRewrite`, `confirmDestructive`, `confirmIgnoreImmutable`, `blockIgnoreWorkingCopy`. All default to `true`.
+
 - **Footer status:** `<change-id> [bookmarks] [⚠conflict]` for `@`, refreshed on session start, turn end and after bash calls that mention jj or git. It reads with `--ignore-working-copy` (no snapshot, no operation), so edits since the last jj command are not shown yet.
 
 ## Evals
