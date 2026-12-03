@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.9.0...pi-agents-v0.10.0) (2026-12-03)
+
+
+### Features
+
+* **agents:** override isolated/isolation, null removes a call key, add /agents-eject ([c81c95d](https://github.com/rackrot/pi-tools/commit/c81c95df582efa1ef76f29493bbaeddfce75cb0d))
+
 ## [0.9.0](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.8.0...pi-agents-v0.9.0) (2026-12-02)
 
 
