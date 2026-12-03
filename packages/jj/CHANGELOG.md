@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/rackrot/pi-tools/compare/pi-jj-v1.0.3...pi-jj-v1.1.0) (2026-12-03)
+
+
+### Features
+
+* **jj:** let each bash guard be switched off in config ([567c954](https://github.com/rackrot/pi-tools/commit/567c954eabba13c7b37b7a5dcceaed3243b6d3bc))
+
 ## [1.0.3](https://github.com/rackrot/pi-tools/compare/pi-jj-v1.0.2...pi-jj-v1.0.3) (2026-11-28)
 
 
