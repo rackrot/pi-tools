@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/rackrot/pi-tools/compare/pi-wiki-v1.0.1...pi-wiki-v2.0.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* **core:** remove model alias resolution
+
+### Code Refactoring
+
+* **core:** remove model alias resolution ([7d4f772](https://github.com/rackrot/pi-tools/commit/7d4f77288daf2bba400ddfb3e0014914b6e91bdc))
+
 ## [1.0.1](https://github.com/rackrot/pi-tools/compare/pi-wiki-v1.0.0...pi-wiki-v1.0.1) (2026-12-02)
 
 
