@@ -2091,8 +2091,15 @@
 					"type": "object",
 					"properties": {
 						"model": {
-							"type": "string",
-							"description": "Model for this agent type, e.g. `provider/model` or an alias."
+							"anyOf": [
+								{
+									"type": "string"
+								},
+								{
+									"type": "null"
+								}
+							],
+							"description": "Model for this agent type, e.g. `provider/model` or an alias. `null` removes `model` from the call."
 						},
 						"thinking": {
 							"anyOf": [
@@ -2123,14 +2130,51 @@
 								{
 									"type": "string",
 									"const": "max"
+								},
+								{
+									"type": "null"
 								}
 							],
-							"description": "Thinking level; `off` is not passed to workflows."
+							"description": "Thinking level; `off` is not passed to workflows. `null` removes `thinking` from the call."
 						},
 						"maxTurns": {
-							"type": "integer",
-							"minimum": 1,
-							"description": "Turn cap per run."
+							"anyOf": [
+								{
+									"type": "integer",
+									"minimum": 1
+								},
+								{
+									"type": "null"
+								}
+							],
+							"description": "Turn cap per run. `null` removes `max_turns` from the call."
+						},
+						"isolated": {
+							"anyOf": [
+								{
+									"type": "boolean"
+								},
+								{
+									"type": "null"
+								}
+							],
+							"description": "Run with no extension tools. `null` removes `isolated` from the call."
+						},
+						"isolation": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "worktree"
+								},
+								{
+									"type": "string",
+									"const": "off"
+								},
+								{
+									"type": "null"
+								}
+							],
+							"description": "`worktree` runs in a temporary git worktree; `off` refuses one. `null` removes `isolation` from the call."
 						},
 						"lock": {
 							"type": "boolean",
@@ -2142,7 +2186,7 @@
 				}
 			},
 			"additionalProperties": false,
-			"description": "Per-agent-type model, thinking and turn limits, matched case-insensitively. Project overrides global, field by field."
+			"description": "Per-agent-type model, thinking, turn limit and isolation, matched case-insensitively. Project overrides global, field by field."
 		},
 		"orchestration": {
 			"type": "object",
