@@ -1,9 +1,5 @@
 import type { Tool } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { loadConfig } from "./model-alias/config.ts";
-import { ALIAS_PROVIDER, aliasCandidates } from "./model-alias/resolve.ts";
-import { isUsageLimitError } from "./model-alias/select.ts";
-import { markExhausted } from "./model-alias/state.ts";
 
 export const THINKING = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export type Thinking = (typeof THINKING)[number];
@@ -61,32 +57,6 @@ export async function callModel(
 	o: ModelCallOptions,
 ): Promise<ModelReply> {
 	const { provider, id } = splitModel(ref.model);
-	if (provider !== ALIAS_PROVIDER) return { ref, ...(await complete(ctx, ref, o)) };
-
-	// An alias is not in a bare registry; resolve it to its concrete entries, failing over on usage limits.
-	const config = loadConfig();
-	const entries = aliasCandidates(ctx.modelRegistry, config, id);
-	if (!entries.length)
-		throw new Error(`${ref.model}: no usable entry (unknown alias, missing model or credentials)`);
-	let error: unknown;
-	for (const entry of entries) {
-		try {
-			return { ref, ...(await complete(ctx, { ...ref, model: entry }, o)) };
-		} catch (e) {
-			error = e;
-			if (!isUsageLimitError(e instanceof Error ? e.message : String(e))) break;
-			markExhausted(entry, Date.now() + config.cooldownMs);
-		}
-	}
-	throw error;
-}
-
-async function complete(
-	ctx: Pick<ExtensionContext, "modelRegistry">,
-	ref: ModelRef,
-	o: ModelCallOptions,
-): Promise<{ text: string; args?: unknown }> {
-	const { provider, id } = splitModel(ref.model);
 	const model = ctx.modelRegistry.find(provider, id);
 	if (!model) throw new Error(`model ${ref.model} not found`);
 	if (model.api === "pi-virtual") throw new Error(`${ref.model} is a virtual model`);
@@ -115,5 +85,5 @@ async function complete(
 	const call = msg.content.find((c) => c.type === "toolCall" && c.name === o.tool?.name);
 	const args = call?.type === "toolCall" ? call.arguments : undefined;
 	if (!text && args === undefined) throw new Error("empty response");
-	return { text, args };
+	return { ref, text, args };
 }

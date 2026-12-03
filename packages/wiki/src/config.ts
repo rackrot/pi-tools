@@ -1,6 +1,5 @@
 import { readConfigLayers } from "@rackrot/pi-core/config";
-import { ALIAS_PROVIDER } from "@rackrot/pi-core/model-alias";
-import { type ModelRef, parseRef, splitModel } from "@rackrot/pi-core/model-call";
+import { type ModelRef, parseRef } from "@rackrot/pi-core/model-call";
 import { parseSchedule, type Schedule } from "@rackrot/pi-core/timer";
 import { loadConfig as loadMemoryConfig } from "@rackrot/pi-memory/src/config.ts";
 
@@ -45,7 +44,7 @@ export function loadConfig(cwd: string, agentDir?: string): WikiConfig & Schedul
 		root: name.toLowerCase() === memory.agentDir.toLowerCase() ? undefined : memory.root,
 		agentDir: memory.agentDir,
 		name,
-		model: ref && splitModel(ref.model).provider !== ALIAS_PROVIDER ? ref : undefined,
+		model: ref,
 		maxPagesPerIngest:
 			pick((j) =>
 				Number.isInteger(j.maxPagesPerIngest) && (j.maxPagesPerIngest as number) > 0

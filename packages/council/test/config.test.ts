@@ -80,8 +80,7 @@ test("splitModel keeps slashes in the id", () => {
 	assert.deepEqual(splitModel("openrouter/x/y"), { provider: "openrouter", id: "x/y" });
 });
 
-test("the session model is passed on as provider/model, an alias included, for callModel to resolve", () => {
-	assert.equal(sessionModelId({ provider: "alias", id: "sonnet" }), "alias/sonnet");
+test("the session model is passed on as provider/model", () => {
 	assert.equal(sessionModelId({ provider: "p", id: "m" }), "p/m");
 	assert.equal(sessionModelId(undefined), undefined);
 });

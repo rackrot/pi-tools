@@ -10,10 +10,7 @@ export interface CallResult {
 	text: string;
 }
 
-/**
- * The session's model as `provider/model`. A model alias (`alias/<name>`) is returned as is:
- * `callModel` resolves it to its concrete entries and fails over between them.
- */
+/** The session's model as `provider/model`. */
 export const sessionModelId = (model: { provider: string; id: string } | undefined) =>
 	model && `${model.provider}/${model.id}`;
 

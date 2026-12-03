@@ -134,52 +134,6 @@
 			"description": "Models every search stack uses (skill-index, memory, research). Each package can override a field in its own block. Defaults: ONNX bge-small embedding, ONNX bge-reranker-base, decision model off. Global config only: the project layer is ignored.",
 			"x-global-only": true
 		},
-		"modelAliases": {
-			"type": "object",
-			"patternProperties": {
-				"^[^/\\s]+$": {
-					"type": "array",
-					"items": {
-						"type": "string",
-						"pattern": "^[^/\\s]+/\\S+$"
-					},
-					"minItems": 1
-				}
-			},
-			"additionalProperties": false,
-			"description": "Alias name to an ordered list of `provider/model`. The first usable entry serves a request; when one runs out of usage the next takes over. Use as `alias/<name>`."
-		},
-		"modelAliasAccounts": {
-			"type": "object",
-			"patternProperties": {
-				"^[^/\\s]+$": {
-					"type": "object",
-					"required": [
-						"from",
-						"apiKey"
-					],
-					"properties": {
-						"from": {
-							"type": "string",
-							"description": "Provider whose models are copied."
-						},
-						"apiKey": {
-							"type": "string",
-							"description": "API key literal, `$ENV_VAR` or `!command`."
-						}
-					},
-					"additionalProperties": false,
-					"description": "A provider cloned under a new name with its own key."
-				}
-			},
-			"additionalProperties": false,
-			"description": "Extra accounts of a provider, so one provider can sit in an alias list more than once."
-		},
-		"modelAliasCooldownMinutes": {
-			"type": "number",
-			"default": 60,
-			"description": "Minutes an alias entry stays out of use after it reports no usage left."
-		},
 		"usage": {
 			"type": "object",
 			"properties": {
@@ -1216,7 +1170,7 @@
 							"description": "A model with its own thinking level."
 						}
 					],
-					"description": "Concrete `provider/model` that writes pages. No default and no fallback to the session model; an `alias/...` entry is ignored."
+					"description": "Concrete `provider/model` that writes pages. No default and no fallback to the session model."
 				},
 				"maxPagesPerIngest": {
 					"type": "integer",

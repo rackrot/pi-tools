@@ -22,7 +22,6 @@ test("a typo at depth, a wrong type and a project-layer global-only key are all 
 	const data = {
 		$schema: "file:///x",
 		retrieval: { embedding: { provider: "onnx", modle: "x" }, decision: { threshold: 2 } },
-		modelAliases: { fast: ["a/b"], bad: ["nomodel"] },
 		usage: { enabled: "yes" },
 	};
 	const global = configIssues(schema, data, "global");
@@ -31,9 +30,8 @@ test("a typo at depth, a wrong type and a project-layer global-only key are all 
 		global.join("\n"),
 	);
 	assert.ok(global.some((l) => l.startsWith("/retrieval/decision/threshold")));
-	assert.ok(global.some((l) => l.startsWith("/modelAliases/bad")));
 	assert.ok(global.some((l) => l.startsWith("/usage/enabled")));
-	assert.ok(!global.some((l) => l.includes("$schema") || l.startsWith("/modelAliases/fast")));
+	assert.ok(!global.some((l) => l.includes("$schema")));
 	assert.ok(
 		configIssues(schema, { retrieval: {} }, "project").includes(
 			"/retrieval: global config only; ignored here",

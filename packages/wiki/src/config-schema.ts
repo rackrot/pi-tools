@@ -27,7 +27,7 @@ export const wikiSchema: Fragment = {
 			model: Type.Optional(
 				Type.Union(ModelRef.anyOf, {
 					description:
-						"Concrete `provider/model` that writes pages. No default and no fallback to the session model; an `alias/...` entry is ignored.",
+						"Concrete `provider/model` that writes pages. No default and no fallback to the session model.",
 				}),
 			),
 			maxPagesPerIngest: posInt("Pages written per ingest, at most.", 10),
