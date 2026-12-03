@@ -1,6 +1,6 @@
 {
 	"name": "@rackrot/pi-jj",
-	"version": "1.0.3",
+	"version": "1.1.0",
 	"description": "Native Jujutsu (jj) support for pi: a conditional skill, system-prompt hint, git nudge and bash env",
 	"type": "module",
 	"keywords": [
