@@ -3,6 +3,7 @@
 // `--check` exits 1 when the committed file is out of date.
 import { readFileSync, writeFileSync } from "node:fs";
 import { agentsSchema } from "../packages/agents/src/config-schema.ts";
+import { bifrostSchema } from "../packages/bifrost/src/config-schema.ts";
 import { buildSchema, type Fragment } from "../packages/core/src/config-schema.ts";
 import { coreSchema } from "../packages/core/src/config-schema-core.ts";
 import { councilSchema } from "../packages/council/src/config-schema.ts";
@@ -24,6 +25,7 @@ export const FRAGMENTS: Fragment[] = [
 	forgejoMcpSchema,
 	agentsSchema,
 	jjSchema,
+	bifrostSchema,
 ];
 /** True once every package has a fragment, so unknown top-level keys are typos. */
 export const STRICT = true;

@@ -8,6 +8,9 @@
 		"packages/agents": {
 			"component": "pi-agents"
 		},
+		"packages/bifrost": {
+			"component": "pi-bifrost"
+		},
 		"packages/core": {
 			"component": "pi-core"
 		},

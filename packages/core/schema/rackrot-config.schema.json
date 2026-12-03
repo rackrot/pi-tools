@@ -2299,6 +2299,119 @@
 			},
 			"additionalProperties": false,
 			"description": "Jujutsu (jj) support."
+		},
+		"bifrost": {
+			"type": "object",
+			"properties": {
+				"baseUrl": {
+					"type": "string",
+					"description": "Gateway URL, for example `https://bifrost.example.com`."
+				},
+				"apiKeyEnv": {
+					"type": "string",
+					"default": "BIFROST_VK",
+					"description": "Name of the environment variable holding a Bifrost virtual key."
+				},
+				"models": {
+					"type": "object",
+					"patternProperties": {
+						"^[^/\\s]+/\\S+$": {
+							"type": "object",
+							"properties": {
+								"type": {
+									"anyOf": [
+										{
+											"type": "string",
+											"const": "chat"
+										},
+										{
+											"type": "string",
+											"const": "decision"
+										}
+									],
+									"description": "`decision` registers a decision model. Default `chat`."
+								},
+								"name": {
+									"type": "string"
+								},
+								"api": {
+									"anyOf": [
+										{
+											"type": "string",
+											"const": "openai-completions"
+										},
+										{
+											"type": "string",
+											"const": "openai-responses"
+										}
+									],
+									"description": "Chat wire protocol. Default `openai-completions`."
+								},
+								"reasoning": {
+									"type": "boolean"
+								},
+								"input": {
+									"type": "array",
+									"items": {
+										"anyOf": [
+											{
+												"type": "string",
+												"const": "text"
+											},
+											{
+												"type": "string",
+												"const": "image"
+											}
+										]
+									}
+								},
+								"contextWindow": {
+									"type": "integer",
+									"minimum": 1
+								},
+								"maxTokens": {
+									"type": "integer",
+									"minimum": 1
+								},
+								"cost": {
+									"type": "object",
+									"properties": {
+										"input": {
+											"type": "number",
+											"minimum": 0,
+											"description": "US dollars per million input tokens."
+										},
+										"output": {
+											"type": "number",
+											"minimum": 0,
+											"description": "US dollars per million output tokens."
+										},
+										"cacheRead": {
+											"type": "number",
+											"minimum": 0,
+											"description": "US dollars per million cache-read tokens."
+										},
+										"cacheWrite": {
+											"type": "number",
+											"minimum": 0,
+											"description": "US dollars per million cache-write tokens."
+										}
+									},
+									"additionalProperties": false,
+									"description": "Price per million tokens."
+								}
+							},
+							"additionalProperties": false,
+							"description": "Facts for one model."
+						}
+					},
+					"additionalProperties": false,
+					"description": "Models to add, keyed by `provider/model`, for ones `/v1/models` does not list (decision models). Entries for listed models override what the gateway and models.dev report."
+				}
+			},
+			"additionalProperties": false,
+			"description": "The Bifrost gateway: its URL, the variable holding the virtual key, and extra models. Global config only: the project layer is ignored.",
+			"x-global-only": true
 		}
 	},
 	"additionalProperties": false
