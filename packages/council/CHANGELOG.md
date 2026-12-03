@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.0](https://github.com/rackrot/pi-tools/compare/pi-council-v0.4.0...pi-council-v0.5.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* **core:** remove model alias resolution
+
+### Code Refactoring
+
+* **core:** remove model alias resolution ([7d4f772](https://github.com/rackrot/pi-tools/commit/7d4f77288daf2bba400ddfb3e0014914b6e91bdc))
+
 ## [0.4.0](https://github.com/rackrot/pi-tools/compare/pi-council-v0.3.4...pi-council-v0.4.0) (2026-12-02)
 
 
