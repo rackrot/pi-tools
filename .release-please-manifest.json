@@ -10,6 +10,6 @@
 	"packages/jj": "1.1.0",
 	"packages/memory": "2.2.0",
 	"packages/mcp-templates": "1.3.0",
-	"packages/wiki": "1.0.1",
+	"packages/wiki": "2.0.0",
 	"packages/research": "1.1.0"
 }

@@ -1,6 +1,6 @@
 {
 	"name": "@rackrot/pi-wiki",
-	"version": "1.0.1",
+	"version": "2.0.0",
 	"description": "A human-readable wiki built from coding-agent sessions, inside the pi-memory Obsidian vault, as an Open Knowledge Format bundle",
 	"type": "module",
 	"keywords": [
