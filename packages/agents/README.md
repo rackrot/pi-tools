@@ -81,11 +81,22 @@ Add `agentOverrides` to `~/.pi/agent/rackrot/config.json(c)` or `.pi/rackrot.jso
 }
 ```
 
-- Fields: `model` (`provider/id` or fuzzy name), `thinking` (`off` to `max`), `maxTurns` (integer >= 1).
+- Fields: `model` (`provider/id` or fuzzy name), `thinking` (`off` to `max`), `maxTurns` (integer >= 1),
+  `isolated` (boolean), `isolation` (`worktree` or `off`).
+- `null` for any of these deletes the key from the `Agent` call, even one the caller set. A later layer's `null` beats an earlier value.
+- Everything else an agent file can declare (`display_name`, `tools`, `disallowed_tools`, `extensions`,
+  `exclude_extensions`, `skills`, `memory`) is not a call parameter, so it cannot be overridden here. Put it
+  in the agent file's frontmatter; see "Ejecting an agent".
 - `lock` (boolean, default `false`): see below.
 - Precedence per field, lowest first: package `defaults.json`, global settings, project settings.
 - Names are case-insensitive and work for any agent type, including built-ins (`Explore`, `Plan`) and agents from other packages.
 - `/rackrot-config agents` opens a settings screen (below). `/rackrot-config show` prints the effective values.
+
+#### Ejecting an agent
+
+`/agents-eject <agent> [global|project]` copies a packaged agent (e.g. `reviewer`) into `.pi/agents/` (default)
+or `~/.pi/agent/agents/`. The copy overrides the packaged one (project beats global beats package), so edit its
+frontmatter freely. It refuses to overwrite an existing file.
 
 #### Locking an agent
 
