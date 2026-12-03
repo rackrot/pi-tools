@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.10.0...pi-core-v0.11.0) (2026-12-03)
+
+
+### Features
+
+* **jj:** let each bash guard be switched off in config ([567c954](https://github.com/rackrot/pi-tools/commit/567c954eabba13c7b37b7a5dcceaed3243b6d3bc))
+
+
+### Bug Fixes
+
+* **core:** regenerate config schema for agent isolation overrides ([3c54d22](https://github.com/rackrot/pi-tools/commit/3c54d22f056254042aa918b6b32ab592d4c9569e))
+
 ## [0.10.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.9.0...pi-core-v0.10.0) (2026-12-02)
 
 
