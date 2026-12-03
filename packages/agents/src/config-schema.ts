@@ -1,6 +1,6 @@
 import { type Fragment, obj, record } from "@rackrot/pi-core/config-schema";
 import { Type } from "typebox";
-import { SETTINGS_KEY as OVERRIDES_KEY, THINKING_LEVELS } from "./config.ts";
+import { ISOLATION_MODES, SETTINGS_KEY as OVERRIDES_KEY, THINKING_LEVELS } from "./config.ts";
 import {
 	DEFAULT_DENIED,
 	LEVELS,
@@ -14,17 +14,33 @@ export const agentsSchema: Fragment = {
 		obj(
 			{
 				model: Type.Optional(
-					Type.String({
-						description: "Model for this agent type, e.g. `provider/model` or an alias.",
+					Type.Union([Type.String(), Type.Null()], {
+						description:
+							"Model for this agent type, e.g. `provider/model` or an alias. `null` removes `model` from the call.",
 					}),
 				),
 				thinking: Type.Optional(
-					Type.Union(
-						THINKING_LEVELS.map((t) => Type.Literal(t)),
-						{ description: "Thinking level; `off` is not passed to workflows." },
-					),
+					Type.Union([...THINKING_LEVELS.map((t) => Type.Literal(t)), Type.Null()], {
+						description:
+							"Thinking level; `off` is not passed to workflows. `null` removes `thinking` from the call.",
+					}),
 				),
-				maxTurns: Type.Optional(Type.Integer({ minimum: 1, description: "Turn cap per run." })),
+				maxTurns: Type.Optional(
+					Type.Union([Type.Integer({ minimum: 1 }), Type.Null()], {
+						description: "Turn cap per run. `null` removes `max_turns` from the call.",
+					}),
+				),
+				isolated: Type.Optional(
+					Type.Union([Type.Boolean(), Type.Null()], {
+						description: "Run with no extension tools. `null` removes `isolated` from the call.",
+					}),
+				),
+				isolation: Type.Optional(
+					Type.Union([...ISOLATION_MODES.map((m) => Type.Literal(m)), Type.Null()], {
+						description:
+							"`worktree` runs in a temporary git worktree; `off` refuses one. `null` removes `isolation` from the call.",
+					}),
+				),
 				lock: Type.Optional(
 					Type.Boolean({
 						description:
@@ -34,7 +50,7 @@ export const agentsSchema: Fragment = {
 			},
 			"Tuning for one agent type. Unset fields leave pi-subagents' own behaviour.",
 		),
-		"Per-agent-type model, thinking and turn limits, matched case-insensitively. Project overrides global, field by field.",
+		"Per-agent-type model, thinking, turn limit and isolation, matched case-insensitively. Project overrides global, field by field.",
 	),
 	[ORCHESTRATION_KEY]: obj(
 		{
