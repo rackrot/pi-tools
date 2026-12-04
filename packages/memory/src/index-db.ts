@@ -263,7 +263,7 @@ export async function searchNotes(
 	const lists = [r.index.bm25(ftsQuery(query), accept, POOL)];
 	if (r.embedder) {
 		try {
-			const [q] = await r.embedder.embed([query]);
+			const [q] = await r.embedder.embed([query], "query");
 			lists.push(r.index.nearest(r.embedder.id, q, accept, POOL));
 		} catch (e) {
 			errors.push(`embedding: ${(e as Error).message}`);

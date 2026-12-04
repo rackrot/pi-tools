@@ -62,7 +62,11 @@ provider on its `/typesafe` route, with the same virtual key:
 }
 ```
 
-Changing the embedding model re-embeds stored vectors. Decision models are not listed by `/v1/models`;
+NVIDIA's `nvidia/nvidia/nemotron-3.5-embed-1b` and `-8b` embed queries and documents differently and
+reject a request without `input_type`. Set `"asymmetric": true` in the `embedding` block: pi-core then sends
+`input_type` and the `x-bf-passthrough-extra-params` header that makes the gateway forward it.
+
+Changing the embedding model, or `asymmetric`, re-embeds stored vectors. Decision models are not listed by `/v1/models`;
 use the id of the Bifrost provider that serves them, here `openrouter-decision/…`.
 
 ## Behavior

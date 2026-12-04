@@ -29,6 +29,7 @@ export function parseProviderBlock(raw: unknown): Partial<ModelProviderConfig> {
 		out.provider = r.provider;
 	for (const k of ["model", "baseUrl", "apiKeyEnv"] as const)
 		if (typeof r[k] === "string" && r[k]) out[k] = r[k];
+	if (typeof r.asymmetric === "boolean") out.asymmetric = r.asymmetric;
 	return out;
 }
 
@@ -97,6 +98,13 @@ export const retrievalSection = {
 	},
 	fields: [
 		...provider("embedding", "Embedding"),
+		{
+			path: [RETRIEVAL_KEY, "embedding", "asymmetric"],
+			label: "Embedding query/document types",
+			description:
+				"Send input_type query or passage, for models that embed the two differently (NVIDIA nemotron). Changing it needs a re-embed.",
+			kind: "boolean" as const,
+		},
 		...provider("reranker", "Reranker"),
 		{
 			path: [RETRIEVAL_KEY, "decision", "enabled"],

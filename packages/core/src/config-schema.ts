@@ -78,6 +78,12 @@ export const providerBlock = (what: string, defaults: { provider?: string; model
 						"Name of the environment variable holding the key; keys are never stored here.",
 				}),
 			),
+			asymmetric: Type.Optional(
+				Type.Boolean({
+					description:
+						"Embedding only. Send `input_type` query or passage, for models that embed queries and documents differently (NVIDIA nemotron). Needs a Bifrost gateway or an endpoint that accepts `input_type`.",
+				}),
+			),
 		},
 		`${what}. Fields left out keep the value below them in the resolution order.`,
 	);

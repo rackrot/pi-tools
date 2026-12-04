@@ -40,7 +40,7 @@ export async function searchSkills(
 	const lists = [p.db.bm25(scope, ftsQuery(query), POOL)];
 	if (p.embedder) {
 		try {
-			const [q] = await p.embedder.embed([query]);
+			const [q] = await p.embedder.embed([query], "query");
 			lists.push(p.db.nearest(scope, p.embedder.id, q, POOL));
 		} catch (e) {
 			errors.push(`embedding: ${(e as Error).message}`);

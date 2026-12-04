@@ -10,6 +10,11 @@ export interface ModelProviderConfig {
 	baseUrl?: string;
 	/** Name of the environment variable holding the API key. Never store keys in config. */
 	apiKeyEnv?: string;
+	/**
+	 * Embedding only. For models that embed a query differently from a document (NVIDIA nemotron,
+	 * nv-embedqa): sends `input_type` `query` or `passage`, and the Bifrost header that lets the gateway forward it.
+	 */
+	asymmetric?: boolean;
 }
 
 export const DEFAULT_EMBEDDING: ModelProviderConfig = {
@@ -32,8 +37,8 @@ export const missingModels = (cfgs: (ModelProviderConfig | undefined)[]): string
 export interface Embedder {
 	/** Identifies provider and model; stored with each vector so a change re-embeds. */
 	id: string;
-	/** One normalised vector per text. */
-	embed(texts: string[]): Promise<number[][]>;
+	/** One normalised vector per text. `kind` says whether the texts are search queries or stored documents. */
+	embed(texts: string[], kind?: "query" | "document"): Promise<number[][]>;
 }
 
 export interface Reranker {
@@ -43,12 +48,18 @@ export interface Reranker {
 
 export const apiKey = (env?: string) => (env ? process.env[env] : undefined);
 
-async function post<T>(url: string, body: unknown, key?: string): Promise<T> {
+async function post<T>(
+	url: string,
+	body: unknown,
+	key?: string,
+	extraHeaders: Record<string, string> = {},
+): Promise<T> {
 	const res = await fetch(url, {
 		method: "POST",
 		headers: {
 			"content-type": "application/json",
 			...(key ? { authorization: `Bearer ${key}` } : {}),
+			...extraHeaders,
 		},
 		body: JSON.stringify(body),
 		signal: AbortSignal.timeout(30_000),
@@ -83,17 +94,22 @@ export function createEmbedder(
 	load: TransformersLoader,
 ): Embedder | undefined {
 	if (cfg.provider === "none") return;
-	const id = `${cfg.provider}:${cfg.model}`;
+	const id = `${cfg.provider}:${cfg.model}${cfg.asymmetric ? "+typed" : ""}`;
 	if (cfg.provider === "http") {
 		if (!cfg.baseUrl) return;
 		const url = join1(cfg.baseUrl, "/embeddings");
 		return {
 			id,
-			async embed(texts) {
+			async embed(texts, kind) {
 				const r = await post<{ data: { index: number; embedding: number[] }[] }>(
 					url,
-					{ model: cfg.model, input: texts },
+					{
+						model: cfg.model,
+						input: texts,
+						...(cfg.asymmetric && { input_type: kind === "query" ? "query" : "passage" }),
+					},
 					apiKey(cfg.apiKeyEnv),
+					cfg.asymmetric ? { "x-bf-passthrough-extra-params": "true" } : {},
 				);
 				return r.data.sort((a, b) => a.index - b.index).map((d) => normalise(d.embedding));
 			},
@@ -266,7 +282,7 @@ export async function hybridRank<T extends { id: number | string }>(
 	const lists = [o.bm25()];
 	if (o.embedder && o.nearest) {
 		try {
-			const [q] = await o.embedder.embed([o.query]);
+			const [q] = await o.embedder.embed([o.query], "query");
 			lists.push(o.nearest(q));
 		} catch (e) {
 			errors.push(`embedding: ${(e as Error).message}`);
