@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/rackrot/pi-tools/compare/pi-skill-index-v0.5.0...pi-skill-index-v0.6.0) (2026-12-03)
+
+
+### Features
+
+* **core:** log why tool calls fail and skip tools that do not exist in usage ([20900ba](https://github.com/rackrot/pi-tools/commit/20900ba8ff0b65030fc33ed0ff217a2add6697d2))
+
 ## [0.5.0](https://github.com/rackrot/pi-tools/compare/pi-skill-index-v0.4.0...pi-skill-index-v0.5.0) (2026-12-02)
 
 
