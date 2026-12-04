@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v2.2.0...pi-memory-v2.3.0) (2026-12-04)
+
+
+### Features
+
+* **core:** support asymmetric embedding models via input_type ([867e6a0](https://github.com/rackrot/pi-tools/commit/867e6a0d7dfddab4a5be705cd613bf7f5eb0ea9b))
+
 ## [2.2.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v2.1.0...pi-memory-v2.2.0) (2026-12-02)
 
 
