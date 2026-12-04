@@ -1,6 +1,6 @@
 {
 	"name": "@rackrot/pi-bifrost",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"description": "Bifrost gateway as one pi provider: chat, responses and decision models, with missing model facts filled from models.dev",
 	"type": "module",
 	"keywords": [
