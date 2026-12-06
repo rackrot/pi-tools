@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.1](https://github.com/rackrot/pi-tools/compare/pi-memory-v2.3.0...pi-memory-v2.3.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **memory:** skip gitignored paths when committing so an ignored archive no longer disables sync ([5fcef2d](https://github.com/rackrot/pi-tools/commit/5fcef2d2a050cf11f1c7e4685654502997e52f1a))
+
 ## [2.3.0](https://github.com/rackrot/pi-tools/compare/pi-memory-v2.2.0...pi-memory-v2.3.0) (2026-12-04)
 
 
