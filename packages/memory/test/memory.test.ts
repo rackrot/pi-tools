@@ -624,6 +624,20 @@ test("notes a session wrote but never committed are committed by the next sessio
 	assert.equal(sh(root, "rev-list", "--count", "HEAD").trim(), "2");
 });
 
+test("a gitignored archive does not stop the commit of the other notes", async () => {
+	const { m, root } = await setup();
+	writeFileSync(join(root, ".gitignore"), "Agent/archive/\n");
+	sh(root, "add", ".gitignore");
+	sh(root, "commit", "-qm", "ignore archive");
+	memoryWrite(m, note());
+	memoryWrite(m, note({ title: "Prefers tabs", scope: "user", body: "The user prefers tabs." }));
+	await m.sync.commit();
+	archiveNote(m, "Agent/Global/Deploy uses blue green.md");
+	await m.sync.commit();
+	assert.equal(m.sync.disabled, undefined);
+	assert.equal(sh(root, "status", "--porcelain", "--", "Agent").trim(), "");
+});
+
 test("secret check lets env references and prose through", () => {
 	for (const body of [
 		"Set token: ${FORGEJO_TOKEN} in the config",

@@ -233,8 +233,21 @@ export class GitSync {
 		for (const [path, label] of this.dirty)
 			byLabel.set(message ? "" : label, [...(byLabel.get(message ? "" : label) ?? []), path]);
 		for (const [label, paths] of byLabel) {
-			const gone = paths.filter((p) => !existsSync(join(this.root, p)));
-			const here = paths.filter((p) => !gone.includes(p));
+			// A path the user gitignored (e.g. the archive) makes `git add` fail for the whole batch.
+			const ignored = new Set(
+				(
+					await git(this.root, [
+						"-c",
+						"core.quotePath=false",
+						"check-ignore",
+						"--",
+						...paths,
+					]).catch(() => "")
+				).split("\n"),
+			);
+			const tracked = paths.filter((p) => !ignored.has(p));
+			const gone = tracked.filter((p) => !existsSync(join(this.root, p)));
+			const here = tracked.filter((p) => !gone.includes(p));
 			if (here.length) await git(this.root, ["add", "--", ...here]);
 			if (gone.length)
 				await git(this.root, ["rm", "--cached", "-q", "--ignore-unmatch", "--", ...gone]);
