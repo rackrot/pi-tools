@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.14.0...pi-core-v0.15.0) (2026-12-07)
+
+
+### Features
+
+* **core:** nudge models from bash file I/O to read, edit and write ([511dba9](https://github.com/rackrot/pi-tools/commit/511dba9f585c8b80941dc73b8090d39dfdd5fa69))
+
 ## [0.14.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.13.0...pi-core-v0.14.0) (2026-12-04)
 
 
