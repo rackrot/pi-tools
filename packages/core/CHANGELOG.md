@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/rackrot/pi-tools/compare/pi-core-v0.15.0...pi-core-v0.15.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **core:** drop call signatures from tool-nudge block messages ([0ea81d5](https://github.com/rackrot/pi-tools/commit/0ea81d5a6ddb81143d0b0eacf2622f87a5ab3746))
+
 ## [0.15.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.14.0...pi-core-v0.15.0) (2026-12-07)
 
 
