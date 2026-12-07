@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/rackrot/pi-tools/compare/pi-wiki-v2.0.0...pi-wiki-v2.1.0) (2026-12-07)
+
+
+### Features
+
+* **wiki:** synthesize topic and entity pages after each drain ([3e18e64](https://github.com/rackrot/pi-tools/commit/3e18e6454d0c8046c75ef2277c498a25409be09e))
+
 ## [2.0.0](https://github.com/rackrot/pi-tools/compare/pi-wiki-v1.0.1...pi-wiki-v2.0.0) (2026-12-03)
 
 
