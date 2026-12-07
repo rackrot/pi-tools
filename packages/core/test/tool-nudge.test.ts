@@ -8,7 +8,7 @@ test("plain file reads, one-file sed -i and whole-file writes name the built-in 
 	assert.equal(tool("cat src/a.ts"), "read");
 	assert.equal(tool("head -n 20 src/a.ts"), "read");
 	assert.equal(tool("sed -n '10,40p' src/a.ts"), "read");
-	assert.match(classifyBash("sed -n '10,40p' a.ts")?.reason ?? "", /offset: 10, limit: 31/);
+	assert.match(classifyBash("sed -n '10,40p' a.ts")?.reason ?? "", /offset 10, limit 31/);
 	assert.equal(tool("sed -i 's/a/b/g' src/a.ts"), "edit");
 	assert.equal(tool("echo hi > out.txt"), "write");
 	assert.equal(tool("cat > out.txt <<'EOF'\nx\nEOF"), "write");

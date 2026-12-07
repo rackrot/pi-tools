@@ -3,9 +3,10 @@ import { parse } from "shell-quote";
 /** A tool the model should have used instead of bash, with the reason to send back. */
 export type Nudge = { tool: "read" | "edit" | "write"; reason: string };
 
-const use = (tool: Nudge["tool"], how: string): Nudge => ({
+const use = (tool: Nudge["tool"], hint = ""): Nudge => ({
 	tool,
-	reason: `Use the ${tool} tool instead of bash for this: ${how}. If bash is really needed here, send the same command again.`,
+	// No call signatures: the tool's own schema is the source of truth, and an extension may override it.
+	reason: `Use the ${tool} tool instead of bash for this${hint}. If bash is really needed here, send the same command again.`,
 });
 
 /** `sed -n 'A,Bp'` / `'Np'` as a read window. */
@@ -14,7 +15,7 @@ function sedWindow(script: string): string | undefined {
 	if (!m) return undefined;
 	const start = Number(m[1]);
 	const end = Number(m[2] ?? m[1]);
-	return `read({ path, offset: ${start}, limit: ${Math.max(end - start + 1, 1)} })`;
+	return ` (offset ${start}, limit ${Math.max(end - start + 1, 1)})`;
 }
 
 /**
@@ -26,7 +27,7 @@ export function classifyBash(command: string): Nudge | undefined {
 	const heredoc =
 		/^\s*(?:cat\s*>\s*(\S+)|tee\s+(\S+))\s*<<-?\s*(['"]?)\w+\3\s*(?:\n|$)/.exec(command) ??
 		undefined;
-	if (heredoc) return use("write", `write({ path: "${heredoc[1] ?? heredoc[2]}", content })`);
+	if (heredoc) return use("write");
 
 	let tokens = parse(command, (k) => `$${k}`);
 	// The jj extension prefixes `export JJ_EDITOR=false ...; ` to bash commands.
@@ -42,8 +43,7 @@ export function classifyBash(command: string): Nudge | undefined {
 		tokens.slice(0, last - 1).every((t) => typeof t === "string");
 	if (redirect) {
 		const words = tokens.slice(0, last - 1) as string[];
-		if (words[0] === "echo" || words[0] === "printf")
-			return use("write", `write({ path: "${tokens[last]}", content })`);
+		if (words[0] === "echo" || words[0] === "printf") return use("write");
 		return undefined;
 	}
 	if (!tokens.length || !tokens.every((t) => typeof t === "string")) return undefined;
@@ -53,7 +53,7 @@ export function classifyBash(command: string): Nudge | undefined {
 	const files = args.filter((a) => !a.startsWith("-"));
 
 	if (cmd === "cat" && files.length === 1 && flags.every((f) => f === "-n" || f === "-A"))
-		return use("read", "read({ path })");
+		return use("read");
 	if (cmd === "head" || cmd === "tail") {
 		// An optional line count (`-n 20` or `-20`), then exactly one file; `tail -f` and the like fall through.
 		const rest =
@@ -62,16 +62,14 @@ export function classifyBash(command: string): Nudge | undefined {
 				: /^-\d+$/.test(args[0] ?? "")
 					? args.slice(1)
 					: args;
-		if (rest.length === 1 && !rest[0]?.startsWith("-"))
-			return use("read", "read({ path, offset, limit })");
+		if (rest.length === 1 && !rest[0]?.startsWith("-")) return use("read");
 		return undefined;
 	}
 	if (cmd === "sed") {
 		const inPlace = flags.some((f) => f === "-i" || f.startsWith("-i") || f === "--in-place");
 		const rest = flags.filter((f) => !/^(-i.*|--in-place|-E|-r|-n)$/.test(f));
 		if (rest.length) return undefined;
-		if (inPlace && files.length === 2)
-			return use("edit", "edit({ path, edits: [{ oldText, newText }] })");
+		if (inPlace && files.length === 2) return use("edit");
 		if (!inPlace && flags.includes("-n") && files.length === 2) {
 			const how = sedWindow(files[0] as string);
 			if (how) return use("read", how);
