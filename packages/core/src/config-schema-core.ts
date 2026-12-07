@@ -39,4 +39,16 @@ export const coreSchema: Fragment = {
 		},
 		"Integration with the codebase-memory-mcp CLI.",
 	),
+	toolNudge: obj(
+		{
+			enabled: Type.Optional(
+				Type.Boolean({
+					default: true,
+					description:
+						"Block the first bash call that only reads or writes a file and name the read, edit or write tool to use instead. Sending the same command again goes through.",
+				}),
+			),
+		},
+		"Steers models from bash file I/O to the built-in file tools.",
+	),
 };

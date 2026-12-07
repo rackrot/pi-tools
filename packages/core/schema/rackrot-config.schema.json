@@ -166,6 +166,18 @@
 			"additionalProperties": false,
 			"description": "Integration with the codebase-memory-mcp CLI."
 		},
+		"toolNudge": {
+			"type": "object",
+			"properties": {
+				"enabled": {
+					"type": "boolean",
+					"default": true,
+					"description": "Block the first bash call that only reads or writes a file and name the read, edit or write tool to use instead. Sending the same command again goes through."
+				}
+			},
+			"additionalProperties": false,
+			"description": "Steers models from bash file I/O to the built-in file tools."
+		},
 		"memory": {
 			"type": "object",
 			"properties": {
