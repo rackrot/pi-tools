@@ -4,7 +4,7 @@ import { writeAtomic } from "@rackrot/pi-core/atomic";
 import { findSecret, parseNote } from "@rackrot/pi-core/frontmatter";
 import { type Entry, transcriptOf } from "@rackrot/pi-memory/src/digest.ts";
 import type { TSchema } from "typebox";
-import { type ApplyResult, applyProposal } from "./apply.ts";
+import { type ApplyResult, applyProposal, type IngestContext } from "./apply.ts";
 import { concepts } from "./render.ts";
 import { IngestReply } from "./schemas.ts";
 import { META, metaPath, readJson, TYPE_DIRS, type Wiki } from "./wiki.ts";
@@ -107,7 +107,7 @@ function parseJson(reply: string): unknown {
 }
 
 /** Entry counts of the sessions that already have a source page, so pages may cite them. */
-function knownSessions(w: Wiki): Record<string, number> {
+export function knownSessions(w: Wiki): Record<string, number> {
 	const dir = join(w.dir, TYPE_DIRS.source);
 	const out: Record<string, number> = {};
 	if (!existsSync(dir)) return out;
@@ -122,7 +122,7 @@ function knownSessions(w: Wiki): Record<string, number> {
 }
 
 /** Existing pages: one metadata line each (capped), plus the bodies of the most recent topic/entity pages. */
-function wikiContext(w: Wiki): string {
+export function wikiContext(w: Wiki): string {
 	const all = concepts(w);
 	const lines = all.slice(0, PAGE_LIST_MAX).map((c) => {
 		const { fm } = parseNote(readFileSync(join(w.dir, c.rel), "utf8"));
@@ -177,10 +177,8 @@ export interface ReviewItem {
 }
 
 /**
- * Turns one session into wiki pages: one model call, validated and applied all-or-nothing by
- * `applyProposal`. A rejected proposal is retried once with the reasons; if still rejected nothing
- * is written and the result is `failed`. An oversized proposal is saved under `.pi-wiki/review/`.
- * Throws only when the model call does.
+ * Turns one session into wiki pages: one model call, validated and applied all-or-nothing (see
+ * `proposeAndApply`). Throws only when the model call does.
  */
 export async function ingestSession(
 	w: Wiki,
@@ -202,19 +200,33 @@ export async function ingestSession(
 		`Session transcript:\n\n${text}`,
 	].join("\n");
 
-	const ctx = {
+	return proposeAndApply(w, deps, INGEST_SYSTEM, prompt, {
 		sessionId: session.id,
 		entryCount: session.entries.length,
 		knownSessions: knownSessions(w),
 		model: deps.modelName,
 		now: deps.now,
 		commit: deps.commit,
-	};
+	});
+}
+
+/**
+ * One model call whose reply is validated and applied by `applyProposal`. A rejected reply is
+ * retried once with the reasons; if still rejected nothing is written and the result is `failed`.
+ * An oversized proposal is saved under `.pi-wiki/review/`. Throws only when the model call does.
+ */
+export async function proposeAndApply(
+	w: Wiki,
+	deps: Pick<IngestDeps, "model" | "modelName" | "now">,
+	system: string,
+	prompt: string,
+	ctx: IngestContext,
+): Promise<IngestResult> {
 	let reasons: string[] = [];
 	let reply = "";
 	for (let attempt = 0; attempt < 2; attempt++) {
 		reply = await deps.model(
-			INGEST_SYSTEM,
+			system,
 			attempt === 0
 				? prompt
 				: `${prompt}\n\nYour previous reply was rejected and nothing was written:\n${reasons.map((r) => `- ${r}`).join("\n")}\nFix every problem and reply with the full JSON again.`,
@@ -229,15 +241,15 @@ export async function ingestSession(
 		if (r.status === "noop") return { status: "noop", reason: r.reason };
 		if (r.status === "needs-review") {
 			const item: ReviewItem = {
-				session: session.id,
-				entryCount: session.entries.length,
+				session: ctx.sessionId,
+				entryCount: ctx.entryCount,
 				model: deps.modelName,
 				at: (deps.now ?? new Date()).toISOString(),
 				reason: r.reason,
 				proposal: r.proposal,
 			};
 			mkdirSync(join(w.dir, META, "review"), { recursive: true });
-			writeAtomic(reviewPath(w, session.id), `${JSON.stringify(item, null, "\t")}\n`);
+			writeAtomic(reviewPath(w, ctx.sessionId), `${JSON.stringify(item, null, "\t")}\n`);
 			return { status: "needs-review", reason: r.reason };
 		}
 		reasons = r.reasons;

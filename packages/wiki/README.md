@@ -57,6 +57,12 @@ Shutdown only queues a session. Nothing calls a model until you ask:
 
 Validation: the ingest reply is requested against a schema (`IngestReply`, sent as a `submit` tool and in the prompt), and `applyProposal` still rejects a proposal in code with reasons for the retry, now also when a page's frontmatter would not be valid OKF v0.3 (checked against the schema in pi-core; problems a page already had do not block an update). `wiki lint` reports schema violations as `okf-schema` warnings and a source without `resource` as the `source-resource` error. `.pi-wiki/state.json`, `queue.json`, `failed.json` and the lease are checked against schemas; a corrupt `state.json` raises instead of resetting, since an empty state would ingest every session again.
 
+## Synthesis
+
+After the queue is ingested, `drain` (the CLI, `/wiki-drain` and so the systemd timer) runs one synthesis pass with `wiki.model`. It sees the page list, the topic and entity bodies and the newest source pages (about 40000 characters, newest first), and promotes subjects that recur across source pages into `topics/` and `entities/` pages, or updates existing ones. Pages cite sessions as `session:<id>`. It reuses ingest's validation, retry, `maxPagesPerIngest` review limit and commit, and may not write or change `sources/`.
+
+The pass is keyed `synthesis-<hash8>` (a hash of the source pages) in `.pi-wiki/state.json`, so an unchanged wiki makes no model call. It is skipped when the drain stopped early (model error or spent budget) or there are fewer than 2 source pages, and `drain --dry-run` only says whether a pass is pending. A pass that is rejected twice writes nothing and is tried again on the next drain.
+
 ## CLI
 
 `pi-wiki <command>` (needs `memory.root`; `drain` also needs `wiki.model`):

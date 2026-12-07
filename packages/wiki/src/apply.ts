@@ -23,6 +23,9 @@ const CONFIDENCE = ["high", "medium", "low"];
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SOURCE_ID = /^[A-Za-z0-9_-]+$/;
 
+/** Ids of synthesis passes (`synthesis-<hash8>`): they rewrite topics and entities, never source pages. */
+export const isSynthesis = (id: string) => id.startsWith("synthesis-");
+
 export interface Source {
 	id: string;
 	resource: string;
@@ -123,6 +126,8 @@ function check(
 		if ("error" in loc) bad(loc.error);
 		else if (type && !p.path?.toString().startsWith(`${TYPE_DIRS[type]}/`))
 			bad(`a ${type} page belongs in ${TYPE_DIRS[type]}/`);
+		if (isSynthesis(ctx.sessionId) && (type === "source" || String(p.path).startsWith("sources/")))
+			bad("synthesis may not write source pages");
 		if (!oneLine(p.title, 200)) bad("title must be one non-empty line");
 		if (!oneLine(p.description, 300)) bad("description must be one non-empty line");
 		if (!CONFIDENCE.includes(p.confidence as string)) bad("confidence must be high, medium or low");
@@ -346,6 +351,20 @@ export async function applyProposal(
 ): Promise<ApplyResult> {
 	const state = readState(w);
 	if (state.processed[ctx.sessionId]) return { status: "noop", reason: "session already ingested" };
+	if (
+		isSynthesis(ctx.sessionId) &&
+		isObj(proposal) &&
+		Array.isArray(proposal.pages) &&
+		!proposal.pages.length
+	) {
+		// Nothing to promote: remember it, so an unchanged wiki is not asked again.
+		const at = (ctx.now ?? new Date()).toISOString();
+		writeState(w, {
+			...state,
+			processed: { ...state.processed, [ctx.sessionId]: { hash: "", at, pages: [] } },
+		});
+		return { status: "noop", reason: "nothing to synthesize" };
+	}
 	if (isObj(proposal) && Array.isArray(proposal.pages) && proposal.pages.length > w.maxPages)
 		return {
 			status: "needs-review",
@@ -391,17 +410,19 @@ export async function applyProposal(
 
 	// Stage 2 only writes derived files and state, so a retry can always finish it.
 	const { all } = refreshIndexes(w);
+	const synthesis = isSynthesis(ctx.sessionId);
 	const short = ctx.sessionId.slice(0, 8);
+	const from = synthesis ? "synthesis" : `session ${short}`;
 	const bullets = plans.flatMap((p) => {
 		const action = pending.actions[p.path] ?? (p.text !== undefined ? p.action : undefined);
 		if (!action) return [];
 		const here = link(p.title, p.path);
 		return [
 			action === "Creation"
-				? `* **Creation**: Added ${here} from session ${short}.`
+				? `* **Creation**: Added ${here} from ${from}.`
 				: action === "Update"
-					? `* **Update**: Revised ${here} from session ${short}.`
-					: `* **Deprecation**: Retired ${here} in favour of a newer page, from session ${short}.`,
+					? `* **Update**: Revised ${here} from ${from}.`
+					: `* **Deprecation**: Retired ${here} in favour of a newer page, from ${from}.`,
 		];
 	});
 	appendLog(w, at.slice(0, 10), bullets);
@@ -417,7 +438,7 @@ export async function applyProposal(
 		const committed = await commitWiki(
 			w,
 			[...names, ...all, "log.md", ".pi-wiki/state.json"],
-			`wiki: ingest session ${short} (${names.length} page${names.length === 1 ? "" : "s"})`,
+			`wiki: ${synthesis ? "synthesize" : `ingest session ${short}`} (${names.length} page${names.length === 1 ? "" : "s"})`,
 		);
 		return { status: "applied", pages: names, committed };
 	} catch (e) {

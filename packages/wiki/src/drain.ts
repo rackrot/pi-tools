@@ -64,7 +64,7 @@ const leasePath = (w: Wiki) => metaPath(w, "lease.json");
 const leaseBody = (holder: string) => JSON.stringify({ holder, ts: Date.now() });
 
 /** Exclusive create of `.pi-wiki/lease.json`; an expired lease is removed and taken over (mirrors pi-memory's `acquireLease`). */
-function acquireLease(w: Wiki, holder: string): boolean {
+export function acquireLease(w: Wiki, holder: string): boolean {
 	mkdirSync(`${w.dir}/${META}`, { recursive: true });
 	for (let attempt = 0; attempt < 2; attempt++) {
 		try {
@@ -83,7 +83,7 @@ function acquireLease(w: Wiki, holder: string): boolean {
 	return false;
 }
 
-function releaseLease(w: Wiki, holder: string) {
+export function releaseLease(w: Wiki, holder: string) {
 	try {
 		if (readJsonFile(leasePath(w), Lease)?.holder === holder) rmSync(leasePath(w), { force: true });
 	} catch {}
@@ -101,6 +101,8 @@ export interface DrainReport {
 	lines: string[];
 	processed: number;
 	left: number;
+	/** The run ended early (model error or spent budget), so the queue is not fully ingested. */
+	stopped: boolean;
 }
 
 /**
@@ -116,10 +118,16 @@ export async function drainQueue(
 	const budget = opts.maxChars ?? DEFAULT_MAX_CHARS;
 	const holder = `${process.pid}:${randomUUID()}`;
 	if (!opts.dryRun && !acquireLease(w, holder))
-		return { lines: ["another drain holds the lease; exiting"], processed: 0, left: 0 };
+		return {
+			lines: ["another drain holds the lease; exiting"],
+			processed: 0,
+			left: 0,
+			stopped: true,
+		};
 	const lines: string[] = [];
 	let used = 0;
 	let processed = 0;
+	let stopped = false;
 	try {
 		const queue = [...readQueue(w)].sort((a, b) => a.at.localeCompare(b.at));
 		for (const item of queue) {
@@ -146,6 +154,7 @@ export async function drainQueue(
 			const size = buildTranscript(entries).text.length;
 			if (processed > 0 && used + size > budget) {
 				lines.push(`budget of ${budget} characters reached; the rest stays queued`);
+				stopped = true;
 				break;
 			}
 			if (opts.dryRun) {
@@ -160,6 +169,7 @@ export async function drainQueue(
 				r = await ingestSession(w, deps, { id: item.id, entries });
 			} catch (e) {
 				done(`model error, left queued: ${(e as Error).message}`);
+				stopped = true;
 				break;
 			}
 			used += size;
@@ -177,7 +187,7 @@ export async function drainQueue(
 	} finally {
 		if (!opts.dryRun) releaseLease(w, holder);
 	}
-	return { lines, processed, left: readQueue(w).length };
+	return { lines, processed, left: readQueue(w).length, stopped };
 }
 
 /** Ingest dependencies for production: pi-core `callModel` with `wiki.model` (a concrete model, never the session's). */

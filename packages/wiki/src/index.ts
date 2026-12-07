@@ -3,8 +3,9 @@ import { hostname } from "node:os";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { registerConfigSection } from "@rackrot/pi-core/config-ui";
 import { loadConfig } from "./config.ts";
-import { drainQueue, modelDeps } from "./drain.ts";
+import { modelDeps } from "./drain.ts";
 import { initWiki } from "./init.ts";
+import { drainAndSynthesize } from "./synthesize.ts";
 import { installTimer, removeTimer } from "./timer.ts";
 import { enqueue, openWiki } from "./wiki.ts";
 
@@ -101,11 +102,11 @@ export default function (pi: ExtensionAPI) {
 
 	pi.registerCommand("wiki-drain", {
 		description:
-			"Ingest queued sessions into the wiki with wiki.model (explicit; never runs on its own)",
+			"Ingest queued sessions into the wiki with wiki.model, then synthesize topic pages (explicit; never runs on its own)",
 		handler: async (_args, ctx) => {
 			try {
 				const cfg = loadConfig(ctx.cwd);
-				const r = await drainQueue(openWiki(cfg), modelDeps(cfg, ctx), {
+				const r = await drainAndSynthesize(openWiki(cfg), modelDeps(cfg, ctx), {
 					maxChars: cfg.maxCharsPerRun,
 				});
 				ctx.ui.notify(

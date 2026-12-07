@@ -3,10 +3,11 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { getAgentDir, ModelRegistry, ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { loadConfig } from "./config.ts";
-import { drainQueue, modelDeps, readFailed, readQueue } from "./drain.ts";
+import { modelDeps, readFailed, readQueue } from "./drain.ts";
 import { applyReview, listReviews, rejectReview, reviewPath } from "./ingest.ts";
 import { initWiki } from "./init.ts";
 import { lintWiki } from "./lint.ts";
+import { drainAndSynthesize } from "./synthesize.ts";
 import { installTimer, removeTimer, timerInstalled } from "./timer.ts";
 import { openWiki } from "./wiki.ts";
 
@@ -24,8 +25,10 @@ USAGE
 COMMANDS
   init     Create the wiki folder (index, log, Bases file). Safe to re-run.
   drain    Ingest queued sessions, oldest first, with wiki.model, under a lease. Stops after
-           wiki.maxCharsPerRun transcript characters; the rest stays queued. --dry-run lists what
-           would be ingested and writes nothing.
+           wiki.maxCharsPerRun transcript characters; the rest stays queued. Then, once the
+           queue ran through, one synthesis pass promotes subjects recurring across source pages
+           into topic and entity pages (skipped when the source pages are unchanged). --dry-run
+           lists what would be ingested and writes nothing.
   status   Queue length, failed sessions and proposals waiting for review.
   review   Proposals that were over wiki.maxPagesPerIngest: list, show, apply or reject one.
   lint     Check the wiki; exit status 1 when any finding is an error.
@@ -111,7 +114,7 @@ async function main(argv: string[]) {
 		const deps = modelRegistry
 			? modelDeps(cfg, { modelRegistry })
 			: { modelName: "", model: async () => "" };
-		const r = await drainQueue(w, deps, {
+		const r = await drainAndSynthesize(w, deps, {
 			maxChars: cfg.maxCharsPerRun,
 			dryRun: values["dry-run"],
 		});
