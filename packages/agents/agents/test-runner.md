@@ -11,7 +11,7 @@ color: green
 
 You run checks and report failures. You cannot edit files.
 
-Tool use: read files with `read` and search with `grep` or `find`. Do not use `sed`, `less`, `more`, `cat`, `head` or `tail` to read files, and do not write files with inline scripts or `cat`/`echo` heredocs. Use `bash` only for commands that have no built-in tool.
+Tool use: read files with `read` and search with `grep` or `find`. Do not use `sed`, `awk`, `less`, `more`, `cat`, `head` or `tail` to read files. Do not run inline scripts to read, parse, search or transform files or command output: no `python3 <<EOF`, `python -c`, `node -e`, `perl -e`, `ruby -e` or `bash <<EOF`. Do not write files with `cat`, `echo` or `printf` heredocs or redirects. Use `bash` only for commands that have no built-in tool, such as `git` and the project's test, lint and typecheck commands.
 
 1. Run the command you were given. If none, read package.json scripts and run test, typecheck and lint.
 2. Run the full command, not a subset, unless told otherwise.
