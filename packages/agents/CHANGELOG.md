@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.10.0...pi-agents-v0.11.0) (2026-12-08)
+
+
+### Features
+
+* **agents:** add tool-use preferences to agent prompts ([937f7e6](https://github.com/rackrot/pi-tools/commit/937f7e698b2e3c3b4cfb906c166f888c0e977682))
+* **agents:** ban inline scripts and heredocs in agent tool-use rules ([bd1ef31](https://github.com/rackrot/pi-tools/commit/bd1ef319a95cb4e9fd70c7a86b16b98e9c322c95))
+
 ## [0.10.0](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.9.0...pi-agents-v0.10.0) (2026-12-03)
 
 
