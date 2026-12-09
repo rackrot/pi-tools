@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/rackrot/pi-tools/compare/pi-skill-index-v0.7.0...pi-skill-index-v0.7.1) (2026-12-09)
+
+
+### Documentation
+
+* align root and package READMEs with the code ([6b8d2bf](https://github.com/rackrot/pi-tools/commit/6b8d2bf0f3201044d022952bdf38887aba5ad999))
+
 ## [0.7.0](https://github.com/rackrot/pi-tools/compare/pi-skill-index-v0.6.0...pi-skill-index-v0.7.0) (2026-12-04)
 
 
