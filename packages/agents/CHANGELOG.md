@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.11.0...pi-agents-v0.11.1) (2026-12-09)
+
+
+### Documentation
+
+* align root and package READMEs with the code ([6b8d2bf](https://github.com/rackrot/pi-tools/commit/6b8d2bf0f3201044d022952bdf38887aba5ad999))
+
 ## [0.11.0](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.10.0...pi-agents-v0.11.0) (2026-12-08)
 
 
