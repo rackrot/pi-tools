@@ -30,6 +30,8 @@ pi install npm:@rackrot/pi-bifrost
 - `apiKeyEnv`: environment variable holding a Bifrost virtual key (default `BIFROST_VK`), sent as a bearer token. The dashboard login does not work for inference.
 - `models`: models to add, keyed by the gateway's `provider/model` id, for ones `/v1/models` does not list, such as decision models. An entry for a listed model overrides what the gateway and models.dev report. Fields: `type` (`chat` or `decision`), `name`, `api` (`openai-completions` default, or `openai-responses`), `reasoning`, `input`, `contextWindow`, `maxTokens`, `cost` (US dollars per million tokens).
 
+Without a `baseUrl` the extension does nothing. If the variable named by `apiKeyEnv` is unset, it warns at session start and registers no provider. `/rackrot-config` (section Bifrost) edits `baseUrl` and `apiKeyEnv`; set `models` in the file.
+
 ## Embedding, reranking and decisions for search
 
 Core's shared `retrieval` block already talks to Bifrost; no extension is needed for it. Embedding

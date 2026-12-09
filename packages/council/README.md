@@ -23,6 +23,8 @@ Models are `provider/model` strings. Config goes under
 `council` in `~/.pi/agent/rackrot/config.json(c)` or `.pi/rackrot.json(c)` (project overrides global per section).
 Settings are re-read on every call; descriptions refresh on `/reload`.
 
+`enabled` (default `true`) on `secondOpinion` and `council` switches that tool off; `council.maxFileBytes` (default 100000) caps each embedded file. The prompt keys (`secondOpinion.systemPrompt`, `council.councillorPrompt`, `council.synthesizer.prompt`, per-councillor `prompt`) are appended to the built-in prompts, they do not replace them.
+
 ```json
 {
 	"council": {

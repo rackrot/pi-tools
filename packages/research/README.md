@@ -67,7 +67,7 @@ never change when or at which version the research was done, make no model call,
 }
 ```
 
-`schedule` is `manual` (default), `daily`, `weekly` or `monthly`.
+`schedule` is `manual` (default), `daily`, `weekly` or `monthly`; `scheduleTime` is local `HH:MM` (default `03:00`), `scheduleDay` is `mon`..`sun` for weekly (default `mon`), `scheduleDayOfMonth` is 1-28 for monthly (default `1`). `timer install` writes `pi-research-check.service` and `.timer` under `~/.config/systemd/user/` and refuses while `schedule` is `manual`; `timer remove` undoes it. These five keys are also in `/rackrot-config research`.
 
 ## Config
 
@@ -78,7 +78,7 @@ name endpoints that receive text and the email is personal data.
 - `GITHUB_TOKEN` (environment variable): raises the GitHub rate limit; sent to `api.github.com` only.
 - `embedding`, `reranker`: default to the shared `retrieval` block (see pi-core), which defaults to local ONNX models
   (`Xenova/bge-small-en-v1.5`, `Xenova/bge-reranker-base`, downloaded once on first use). Override either under `research`
-  to use an external model, with the same fields as skill-index: `provider` (`onnx`, `http`, `none`), `model`, `baseUrl`, `apiKeyEnv`.
+  to use an external model, with the same fields as skill-index: `provider` (`onnx`, `http`, `none`), `model`, `baseUrl`, `apiKeyEnv` (and `asymmetric` for `embedding`).
 
 ```json
 {

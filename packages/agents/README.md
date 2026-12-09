@@ -88,6 +88,7 @@ Add `agentOverrides` to `~/.pi/agent/rackrot/config.json(c)` or `.pi/rackrot.jso
   `exclude_extensions`, `skills`, `memory`) is not a call parameter, so it cannot be overridden here. Put it
   in the agent file's frontmatter; see "Ejecting an agent".
 - `lock` (boolean, default `false`): see below.
+- Package defaults (`defaults.json`) set `thinking` and `maxTurns` only, no `model`: `reviewer` medium/25, `test-runner` low/15, `docs-lookup` low/20, `security-auditor` medium/25, `dependency-auditor` low/20, `research-analyst` low/25, `test-writer` medium/25.
 - Precedence per field, lowest first: package `defaults.json`, global settings, project settings.
 - Names are case-insensitive and work for any agent type, including built-ins (`Explore`, `Plan`) and agents from other packages.
 - `/rackrot-config agents` opens a settings screen (below). `/rackrot-config show` prints the effective values.
@@ -122,14 +123,14 @@ lock: true
 - pi-subagents ignores the unknown `lock` key in agent files.
 - The settings screen has no `lock` row; edit the config. It preserves an existing `lock` when you change other fields.
 
-### `/subagent-config` screen
+### `/rackrot-config agents` screen
 
 Four rows per agent: `enabled`, `model`, `thinking`, `max turns`. Type to search, Enter or Space to
 change a value, Esc to close.
 
 - **Tab** switches the save target between global (`~/.pi/agent/rackrot/config.json`) and project
   (`.pi/rackrot.json`). Changes write immediately.
-- **model** opens a picker over your `enabledModels` (project list if set, else global), plus `inherit`.
+- **model** opens a picker over your `enabledModels` (project list if set, else global) and every model alias, plus `inherit`.
   For a model outside that list, edit `agentOverrides` in the rackrot config.
 - **inherit** removes the value at the selected scope. A lower layer, such as the package default,
   may still supply one; the row's description says which layer does.

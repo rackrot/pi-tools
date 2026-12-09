@@ -37,9 +37,17 @@ Subagents run in the same process and follow the same variable. To keep them on 
 
 When the `codebase-memory-mcp` CLI is installed, core starts its daemon and indexes the working directory in the background at session start, so the graph tools have data. Sessions without a UI (subagents, `pi -p`) skip it. Turn it off with `"codebaseMemory": { "enabled": false }` in the global or project config, or under Core in `/rackrot-config`.
 
+### Bash file-I/O nudge
+
+A bash call that only reads a file (`cat`, `head`, `sed -n`), edits one file with `sed -i`, or overwrites a whole file (`cat > f <<EOF`, `echo > f`) is blocked once with a reminder of the matching tool. Sending the identical command again goes through, so a wrong guess costs one turn. Nested calls (codemode) and tools that are not active are skipped. Turn it off with `"toolNudge": { "enabled": false }` in the global or project config, or under Core in `/rackrot-config`.
+
+### `/context`
+
+`/context` shows an estimated token breakdown of the context window: system prompt, context files, skills, extension prompt sections, tools (grouped by source), messages and free space, next to the provider-reported total. Tokens are estimated as chars/4. A bar above the editor shows the same groups and refreshes each turn.
+
 ## `/rackrot-config`
 
-One command for every rackrot package's config. With no argument it lists the sections of the installed packages (Subagents, Skill index, Council, Model aliases, Forgejo MCP); `/rackrot-config <id>` opens one, `/rackrot-config show` prints a summary of each. Tab in a screen switches the save target between global (`~/.pi/agent/rackrot/config.json(c)`) and project (`.pi/rackrot.json(c)`); project values win. Packages add a section with `registerConfigSection` from `@rackrot/pi-core/config-ui`: pass `fields` for scalar settings (core draws the screen) or `open` for a custom editor.
+One command for every rackrot package's config. With no argument it lists the sections of the installed packages (Core, Retrieval models, and one per package that registers a section); `/rackrot-config <id>` opens one, `/rackrot-config show` prints a summary of each. Tab in a screen switches the save target between global (`~/.pi/agent/rackrot/config.json(c)`) and project (`.pi/rackrot.json(c)`); project values win. Packages add a section with `registerConfigSection` from `@rackrot/pi-core/config-ui`: pass `fields` for scalar settings (core draws the screen) or `open` for a custom editor.
 
 `/rackrot-init` writes `~/.pi/agent/rackrot/config.jsonc` with every installed package's defaults and examples, commented out, under a `$schema` line that points at the schema below. It is only registered while no global config exists.
 

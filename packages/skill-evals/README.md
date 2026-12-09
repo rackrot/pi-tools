@@ -3,6 +3,8 @@
 Runs claude-plugins style skill evals (`prompt.md` + `graders/`) against pi, so the suites carried over
 from claude-plugins keep working. Every run is a real model call on your account.
 
+This package is private and not published to npm; run it from a checkout (`pnpm eval` runs `node src/cli.ts`, and the `pi-skill-eval` bin points at the same file).
+
 ```bash
 cd packages/skill-evals
 node src/cli.ts ../skills/evals --skills-dir ../skills/skills --list          # free: load and list cases
@@ -23,7 +25,7 @@ provider). `pi-skill-eval --help` lists every option.
 - **with** arm: only the case's skills are loaded (`--skill <dir>`); **without** arm: none. `--ablation none` runs only the with arm.
 - `--all-skills` loads every skill in every run, so routing has competition.
 - `--listing title|hidden` loads the skill-index extension with that default mode, to test how well a skill is found when the prompt carries less of it. `description` is pi's default.
-- Tools: `read` always, plus `find`/`ls` for Glob and `grep` for Grep. `Bash`, `Write` and `Edit` run only with `--allow-tools`.
+- Tools: `read` always, plus `find`/`ls` for Glob and `grep` for Grep. `Bash`, `Write` and `Edit` run only with `--allow-tools`. With `--listing title|hidden`, `skill_search` is added too.
 - A case stops with an error at `max_turns` assistant turns or `timeout_seconds`.
 
 ## Compatibility with claude plugin eval

@@ -37,6 +37,7 @@ Skills with `disable-model-invocation: true` are never shown to the model or ret
 }
 ```
 
+- `limit` is the default number of `skill_search` results (integer, 5 if unset).
 - `default` applies to skills with no entry. Unset means `title`.
 - `skills` keys are exact names or `*` globs. An exact name beats a glob, and a longer glob beats a shorter one.
 - Project settings override global ones per key.
@@ -45,7 +46,7 @@ Skills with `disable-model-invocation: true` are never shown to the model or ret
 
 ## `skill_search`
 
-`skill_search({ query, limit })` returns the name, a description cut to 200 characters and the
+`skill_search({ query, limit })` (`limit` 1-25, default `skillIndex.limit`) returns the name, a description cut to 200 characters and the
 `SKILL.md` path; the model then reads the file. Results include `title` and `hidden` skills as well
 as listed ones.
 
@@ -90,6 +91,7 @@ until embedding finishes (in the background) search uses BM25 alone.
   `http` needs `baseUrl` and calls `POST {baseUrl}/embeddings` (OpenAI style) or
   `POST {baseUrl}/rerank` (Cohere/Jina style). `apiKeyEnv` names an environment variable; keys are
   never read from config. The local embedder uses CLS pooling, which suits the bge models.
+  `embedding.asymmetric` (boolean, `http` only) sends `input_type` `query` or `passage` for models that embed the two differently.
 - `decision`: off by default. A System One model answers one yes/no question per candidate, and
   candidates under `threshold` are dropped.
   - `typesafe`: any endpoint serving `/v1/systemone` (TypeSafe Jev, or your own), through

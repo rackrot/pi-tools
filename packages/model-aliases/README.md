@@ -9,6 +9,10 @@ user action. The exhausted entry is remembered across requests and sessions.
 > the Bifrost gateway instead. The source stays here for reference and can be loaded from a
 > checkout with `pi -e ./packages/model-aliases`.
 
+> **Caution.** `modelAliases`, `modelAliasAccounts` and `modelAliasCooldownMinutes` are not in the generated config
+> schema, so `/rackrot-config check` reports them as unknown keys and `/rackrot-config migrate --yes` deletes them
+> from both config files, removing every alias. Run `migrate` without `--yes` first to see what it would remove.
+
 ## Config (`~/.pi/agent/rackrot/config.json(c)` or `.pi/rackrot.json(c)`)
 
 ```json

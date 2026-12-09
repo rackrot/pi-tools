@@ -130,7 +130,7 @@ break. Progress is recorded as `layoutVersion` in `<agentDir>/.consolidate/state
 - refuses to update a note that was not read in this session, or whose file changed since it was read;
 - refuses bodies that look like secrets (AWS keys, GitHub tokens, private keys, `sk-` keys, `password|secret|token = ...`);
 - only writes under `<agentDir>/`;
-- takes `supersedes: [paths]` for notes it replaces: they get `status: superseded` and `superseded_by` in frontmatter, stay searchable (marked `[superseded by ...]`, ranked after current notes) and are left out of the injection. The new note records `supersedes`.
+- takes `supersedes: [paths]` for notes it replaces: they get `status: deprecated` and `superseded_by` in frontmatter, stay searchable (marked `[superseded by ...]`, ranked after current notes) and are left out of the injection. The new note records `supersedes`.
 
 Search indexes every `.md` under the root (not `.obsidian`, `.git`, `.trash`, `node_modules`, or the archive) in an
 SQLite database at `<agentDir of pi>/rackrot/memory/index.db`, outside the vault. Embeddings are built in the
@@ -197,7 +197,7 @@ With `autoInject`, each turn's system prompt gets the project Overview (skipped 
 
 ## Consolidation
 
-`pi-memory consolidate [--project <slug>] [--all] [--full] [--scheduled] [--dry-run]` cleans up agent notes. Nothing is ever deleted: notes are archived or superseded, so `git revert` of the single `consolidate memory` commit (its message lists every change) undoes a run. It needs the same git, config and `memory.root` as the session; without `--project` it covers every project folder, and `--all` adds the `Global/` and `User/` tiers after them, all under one lease and one commit. Each scope keeps its own `.consolidate/` (change logs, `state.json`) and its review files in its own `Inbox/`; loose root-level notes are not consolidated. Model-judged changes to User and Global notes are never applied automatically: they are always listed for review. Each step is independent and fails open: an error is logged and the run goes on.
+`pi-memory consolidate [--project <slug>] [--all] [--full] [--scheduled] [--dry-run]` cleans up agent notes. Consolidation itself archives or supersedes notes (only the lifecycle step below deletes, and only long-archived ones), so `git revert` of the single `consolidate memory` commit (its message lists every change) undoes a run. It needs the same git, config and `memory.root` as the session; without `--project` it covers every project folder, and `--all` adds the `Global/` and `User/` tiers after them, all under one lease and one commit. Each scope keeps its own `.consolidate/` (change logs, `state.json`) and its review files in its own `Inbox/`; loose root-level notes are not consolidated. Model-judged changes to User and Global notes are never applied automatically: they are always listed for review. Each step is independent and fails open: an error is logged and the run goes on.
 
 **Lifecycle (no model).** Every run's deterministic step ages notes by importance (see the injection section for effective importance):
 
@@ -226,7 +226,7 @@ Deleting runs with `--all` only. `lifecycle.delete` (default true) turns it off,
 
 Only one run per vault: a lease file `Agent/.consolidate/lease.json` (holder, timestamp, 10-minute TTL, refreshed per note) is taken with an exclusive create; a second run exits with a message.
 
-**Change log.** `Agent/Projects/<slug>/.consolidate/changes-YYYY-MM-DD.jsonl`, append-only, one file per day, committed with the run; files older than `logRetentionDays` are deleted at the start of the next run. One JSON line per event: `ts`, `runId`, `project`, `mode`, `action` (`supersede`, `archive`, `merge`, `prune-log`, `fix-link`, `skip`, `queue-review`, `validate`, `run-start`, `run-end`), `notes`, `result`, `reason` (rule text, or decider question with probability and thresholds), `before` / `after` content hashes, `applied`, `error`. `run-end` has `counts`, `capped` and `base` (the commit HEAD was at before the run; the new commit is the one after it). Note bodies are never logged. A dry run writes the same lines with `applied: false`, changes no note, and does not pull or commit. `state.json` next to the log records the last run.
+**Change log.** `Agent/Projects/<slug>/.consolidate/changes-YYYY-MM-DD.jsonl`, append-only, one file per day, committed with the run; files older than `logRetentionDays` are deleted at the start of the next run. One JSON line per event: `ts`, `runId`, `project`, `mode`, `action` (`supersede`, `archive`, `merge`, `prune-log`, `fix-link`, `skip`, `queue-review`, `validate`, `run-start`, `run-end`), `notes`, `result`, `reason` (rule text, or decider question with probability and thresholds), `before` / `after` content hashes, `applied`, `error`. `run-end` has `counts`, `capped` and `base` (the commit HEAD was at before the run; the new commit is the one after it). Note bodies are never logged. A dry run writes nothing, not even the change log (it only reports what would change), and does not pull or commit. `state.json` next to the log records the last run.
 
 Config under `memory.consolidate` (either layer; also in `/rackrot-config` under Memory): `enabled` (**false**), `model` (`provider/id` or `{model, thinking}`; falls back to `summary.model`, never the session model; scheduled runs also need one), `mode` (`auto` | `review`, default `auto`), `schedule` (`manual`), `scheduleTime`, `scheduleDay`, `scheduleDayOfMonth`, `autoThreshold` (0.9), `reviewThreshold` (0.6, at most `autoThreshold`), `maxChanges` (unset), `supersededDays` (30), `logDays` (90), `logRetentionDays` (15), `timeoutSeconds` (120, per model call), `validate` (`enabled` **false**, `model` with no default and no fallback, not even to `consolidate.model`, so the check stays independent; `maxPerRun` 20; `timeoutSeconds` 120). The decision model's own `threshold` is not used here. Probabilities are model-specific: start with `mode: "review"` and `--dry-run`, and calibrate the thresholds on your own notes.
 
@@ -251,7 +251,7 @@ summary worker, final sync and embeddings get 30 seconds in total; what is left 
 
 ## Limits
 
-- Notes are never deleted; archive only moves them.
+- `memory_archive` only moves notes; deletion happens only through the consolidation lifecycle step (archived notes past `lifecycle.deleteAfterDays`, after the one-time confirmation).
 - Duplicate detection is lexical, not semantic.
 - Markdown only; attachments are ignored.
 - Concurrent sessions on one vault serialise on the lock but can still produce rebase conflicts.

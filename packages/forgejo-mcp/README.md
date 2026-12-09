@@ -27,6 +27,8 @@ export FORGEJO_TOKEN=...   # Settings > Applications on your instance; grant lea
 - `curate`: `false` exposes all ~163 tools.
 - `toolExposure`: per-tool overrides (exact names or `*` patterns) merged over the curated list.
 
+`enabled`, `host`, `token`, `exposure` and `curate` can also be set from the "Forgejo MCP" section of `/rackrot-config`; `toolExposure` is edited in the config file.
+
 Token from Proton Pass (`pass://<vault>/<item>/<field>` or `--vault-name`/`--item-title`/`--field`):
 
 ```json

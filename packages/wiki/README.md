@@ -37,7 +37,7 @@ The vault root is `memory.root`. Run `/wiki-init` to create the folder.
     Wiki.base       starter Obsidian Bases views; written once, never overwritten
     sources/        one `source` page per session
     topics/  entities/
-    .pi-wiki/       state.json (ingested sessions), queue.json (git-ignored); outside the bundle
+    .pi-wiki/       state.json (ingested sessions, the only committed file), queue.json, failed.json, lease.json, review/ (git-ignored); outside the bundle
 ```
 
 Pages are `type`d concepts with `title`, `description`, `tags`, `sources` (stable ids cited in the body as `[^id]` footnotes), `generated`, `status`, `updated`, `confidence`. Own keys are prefixed `x-pi-wiki-`. A human `verified` entry or any unknown key is never touched; an agent rewrite only moves `generated.at`, so the page drops back to unverified by OKF's trust rules.
@@ -71,7 +71,7 @@ The pass is keyed `synthesis-<hash8>` (a hash of the source pages) in `.pi-wiki/
 | ---------------------------------------------- | --------------------------------------------------------------- |
 | `init`                                         | Same as `/wiki-init`                                            |
 | `drain [--dry-run]`                            | Ingest the queue. `--dry-run` lists sessions and writes nothing |
-| `status`                                       | Queue length, failed sessions, review items                     |
+| `status`                                       | Schedule, timer, queued, failed, review items                   |
 | `review [list\|show\|apply\|reject <session>]` | Handle proposals that were over the page limit                  |
 | `lint`                                         | Print findings; exit status 1 if any is an error                |
 | `timer install\|remove`                        | The systemd timer that runs `drain` on `wiki.schedule`          |
@@ -82,5 +82,4 @@ Turn **off** Settings > Files and links > "Use [[Wikilinks]]" and set "New link 
 
 ## Not yet implemented
 
-- Lint (stale pages, orphans, broken links, deprecated chains)
 - Index/log pagination for large wikis
