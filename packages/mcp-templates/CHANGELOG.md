@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1](https://github.com/rackrot/pi-tools/compare/pi-mcp-templates-v1.3.0...pi-mcp-templates-v1.3.1) (2026-12-09)
+
+
+### Documentation
+
+* align root and package READMEs with the code ([6b8d2bf](https://github.com/rackrot/pi-tools/commit/6b8d2bf0f3201044d022952bdf38887aba5ad999))
+
 ## [1.3.0](https://github.com/rackrot/pi-tools/compare/pi-mcp-templates-v1.2.0...pi-mcp-templates-v1.3.0) (2026-12-02)
 
 
