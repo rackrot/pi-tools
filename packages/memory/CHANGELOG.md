@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.2](https://github.com/rackrot/pi-tools/compare/pi-memory-v2.3.1...pi-memory-v2.3.2) (2026-12-09)
+
+
+### Documentation
+
+* align root and package READMEs with the code ([6b8d2bf](https://github.com/rackrot/pi-tools/commit/6b8d2bf0f3201044d022952bdf38887aba5ad999))
+
 ## [2.3.1](https://github.com/rackrot/pi-tools/compare/pi-memory-v2.3.0...pi-memory-v2.3.1) (2026-12-06)
 
 
