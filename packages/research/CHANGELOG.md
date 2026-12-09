@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/rackrot/pi-tools/compare/pi-research-v1.1.0...pi-research-v1.1.1) (2026-12-09)
+
+
+### Documentation
+
+* align root and package READMEs with the code ([6b8d2bf](https://github.com/rackrot/pi-tools/commit/6b8d2bf0f3201044d022952bdf38887aba5ad999))
+
 ## [1.1.0](https://github.com/rackrot/pi-tools/compare/pi-research-v1.0.0...pi-research-v1.1.0) (2026-12-02)
 
 
