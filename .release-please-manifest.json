@@ -1,6 +1,6 @@
 {
 	"packages/agents": "0.11.0",
-	"packages/bifrost": "1.1.0",
+	"packages/bifrost": "1.1.1",
 	"packages/core": "0.15.1",
 	"packages/skill-index": "0.7.0",
 	"packages/skills": "0.6.0",
