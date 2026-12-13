@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.16.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.15.1...pi-core-v0.16.0) (2026-12-13)
+
+
+### Features
+
+* **bifrost:** add anthropic provider via typed route and oauth passthrough ([#130](https://github.com/rackrot/pi-tools/issues/130)) ([38903d1](https://github.com/rackrot/pi-tools/commit/38903d129a2532bfa44d585a0a0c2d0e38a585ee)), closes [#129](https://github.com/rackrot/pi-tools/issues/129)
+
+
+### Documentation
+
+* align root and package READMEs with the code ([6b8d2bf](https://github.com/rackrot/pi-tools/commit/6b8d2bf0f3201044d022952bdf38887aba5ad999))
+
 ## [0.15.1](https://github.com/rackrot/pi-tools/compare/pi-core-v0.15.0...pi-core-v0.15.1) (2026-12-07)
 
 
