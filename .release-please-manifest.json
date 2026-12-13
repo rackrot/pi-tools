@@ -6,7 +6,7 @@
 	"packages/skills": "0.6.1",
 	"packages/forgejo-mcp": "0.4.1",
 	"packages/council": "0.5.1",
-	"packages/gitignore": "1.0.1",
+	"packages/gitignore": "1.0.2",
 	"packages/jj": "1.1.0",
 	"packages/memory": "2.3.2",
 	"packages/mcp-templates": "1.3.0",
