@@ -2,7 +2,7 @@
 	"packages/agents": "0.11.1",
 	"packages/bifrost": "1.2.0",
 	"packages/core": "0.15.1",
-	"packages/skill-index": "0.7.0",
+	"packages/skill-index": "0.7.1",
 	"packages/skills": "0.6.1",
 	"packages/forgejo-mcp": "0.4.1",
 	"packages/council": "0.5.1",
