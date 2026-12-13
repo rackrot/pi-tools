@@ -59,6 +59,12 @@ export const bifrostSchema: Fragment = {
 						"Models to add, keyed by `provider/model`, for ones `/v1/models` does not list (decision models). Entries for listed models override what the gateway and models.dev report.",
 					),
 				),
+				modelsDevFile: Type.Optional(
+					Type.String({
+						description:
+							"Absolute path of a saved `https://models.dev/api.json`, for example one baked into an image. When it parses it is used and models.dev is not fetched.",
+					}),
+				),
 				anthropic: Type.Optional(
 					obj(
 						{
