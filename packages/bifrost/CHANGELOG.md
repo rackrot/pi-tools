@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.2.0](https://github.com/rackrot/pi-tools/compare/pi-bifrost-v1.1.0...pi-bifrost-v1.2.0) (2026-12-13)
+
+
+### Features
+
+* **bifrost:** add anthropic provider via typed route and oauth passthrough ([#130](https://github.com/rackrot/pi-tools/issues/130)) ([38903d1](https://github.com/rackrot/pi-tools/commit/38903d129a2532bfa44d585a0a0c2d0e38a585ee)), closes [#129](https://github.com/rackrot/pi-tools/issues/129)
+* **bifrost:** skip the models.dev fetch offline or from a saved snapshot ([#132](https://github.com/rackrot/pi-tools/issues/132)) ([ea50b46](https://github.com/rackrot/pi-tools/commit/ea50b463e9282a01d4a3f9dda03b317291b7e2a1)), closes [#131](https://github.com/rackrot/pi-tools/issues/131)
+
+
+### Documentation
+
+* align root and package READMEs with the code ([6b8d2bf](https://github.com/rackrot/pi-tools/commit/6b8d2bf0f3201044d022952bdf38887aba5ad999))
+
 ## [1.1.0](https://github.com/rackrot/pi-tools/compare/pi-bifrost-v1.0.0...pi-bifrost-v1.1.0) (2026-12-04)
 
 
