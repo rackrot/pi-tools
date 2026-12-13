@@ -1,6 +1,6 @@
 import { type Fragment, globalOnly, obj, record } from "@rackrot/pi-core/config-schema";
 import { Type } from "typebox";
-import { DEFAULT_KEY_ENV } from "./config.ts";
+import { DEFAULT_KEY_ENV, DEFAULT_OAUTH_ENV } from "./config.ts";
 
 const num = (description: string) => Type.Optional(Type.Number({ minimum: 0, description }));
 
@@ -57,6 +57,29 @@ export const bifrostSchema: Fragment = {
 							"Facts for one model.",
 						),
 						"Models to add, keyed by `provider/model`, for ones `/v1/models` does not list (decision models). Entries for listed models override what the gateway and models.dev report.",
+					),
+				),
+				anthropic: Type.Optional(
+					obj(
+						{
+							mode: Type.Union([Type.Literal("api"), Type.Literal("oauth")], {
+								description:
+									"`api`: the gateway's Anthropic route with the virtual key. `oauth`: a Claude subscription token through `/anthropic_passthrough`.",
+							}),
+							oauthTokenEnv: Type.Optional(
+								Type.String({
+									default: DEFAULT_OAUTH_ENV,
+									description:
+										"Name of the environment variable holding the subscription token (`claude setup-token`). `oauth` only.",
+								}),
+							),
+							models: Type.Array(Type.String({ pattern: "^claude-[^/\\s]+$" }), {
+								minItems: 1,
+								description:
+									"Bare Claude ids, for example `claude-sonnet-5-5`. The gateway's key allowlists match them literally.",
+							}),
+						},
+						"Claude through the gateway, as the provider `bifrost-anthropic`.",
 					),
 				),
 			},

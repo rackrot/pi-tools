@@ -82,7 +82,7 @@ export function toProviderModels(
 	return out;
 }
 
-function chat(
+export function chat(
 	id: string,
 	m: GatewayModel | undefined,
 	d: DevModel | undefined,

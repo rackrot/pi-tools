@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { registerConfigSection } from "@rackrot/pi-core/config-ui";
+import { ANTHROPIC_PROVIDER, toAnthropicProvider } from "./anthropic.ts";
 import { loadConfig } from "./config.ts";
 import { fetchGatewayModels, toProviderModels } from "./models.ts";
 import { loadModelsDev } from "./models-dev.ts";
@@ -49,21 +50,33 @@ export default async function (pi: ExtensionAPI) {
 	}
 
 	const cache = join(getAgentDir(), "rackrot");
-	try {
-		const [gateway, dev] = await Promise.all([
-			fetchGatewayModels(config.baseUrl, key),
-			loadModelsDev(join(cache, "models-dev.json")),
-		]);
+	const [gateway, dev] = await Promise.allSettled([
+		fetchGatewayModels(config.baseUrl, key),
+		loadModelsDev(join(cache, "models-dev.json")),
+	]);
+	const index = dev.status === "fulfilled" ? dev.value : {};
+
+	// Claude does not depend on the gateway's model list, so an unreachable `/v1/models` keeps it.
+	const { anthropic } = config;
+	if (anthropic?.mode === "oauth" && !process.env[anthropic.oauthTokenEnv]) {
+		pi.on("session_start", (_e, ctx) =>
+			ctx.ui.notify(`bifrost: $${anthropic.oauthTokenEnv} is not set`, "warning"),
+		);
+	} else if (anthropic) {
+		pi.registerProvider(ANTHROPIC_PROVIDER, toAnthropicProvider(config, anthropic, index));
+	}
+
+	if (gateway.status === "fulfilled") {
 		pi.registerProvider(PROVIDER, {
 			name: "Bifrost",
 			baseUrl: `${config.baseUrl}/v1`,
 			apiKey: `$${config.apiKeyEnv}`,
 			api: "openai-completions",
-			models: toProviderModels(gateway, dev, config.models),
+			models: toProviderModels(gateway.value, index, config.models),
 		});
-	} catch (e) {
+	} else {
 		pi.on("session_start", (_e, ctx) =>
-			ctx.ui.notify(`bifrost: cannot list models: ${(e as Error).message}`, "error"),
+			ctx.ui.notify(`bifrost: cannot list models: ${(gateway.reason as Error).message}`, "error"),
 		);
 	}
 }
