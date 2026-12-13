@@ -2405,6 +2405,44 @@
 					},
 					"additionalProperties": false,
 					"description": "Models to add, keyed by `provider/model`, for ones `/v1/models` does not list (decision models). Entries for listed models override what the gateway and models.dev report."
+				},
+				"anthropic": {
+					"type": "object",
+					"required": [
+						"mode",
+						"models"
+					],
+					"properties": {
+						"mode": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "api"
+								},
+								{
+									"type": "string",
+									"const": "oauth"
+								}
+							],
+							"description": "`api`: the gateway's Anthropic route with the virtual key. `oauth`: a Claude subscription token through `/anthropic_passthrough`."
+						},
+						"oauthTokenEnv": {
+							"type": "string",
+							"default": "CLAUDE_CODE_OAUTH_TOKEN",
+							"description": "Name of the environment variable holding the subscription token (`claude setup-token`). `oauth` only."
+						},
+						"models": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"pattern": "^claude-[^/\\s]+$"
+							},
+							"minItems": 1,
+							"description": "Bare Claude ids, for example `claude-sonnet-5-5`. The gateway's key allowlists match them literally."
+						}
+					},
+					"additionalProperties": false,
+					"description": "Claude through the gateway, as the provider `bifrost-anthropic`."
 				}
 			},
 			"additionalProperties": false,
