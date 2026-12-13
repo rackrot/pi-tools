@@ -6,6 +6,24 @@
 ### Features
 
 * **bifrost:** add anthropic provider via typed route and oauth passthrough ([#130](https://github.com/rackrot/pi-tools/issues/130)) ([38903d1](https://github.com/rackrot/pi-tools/commit/38903d129a2532bfa44d585a0a0c2d0e38a585ee)), closes [#129](https://github.com/rackrot/pi-tools/issues/129)
+* **bifrost:** skip the models.dev fetch offline or from a saved snapshot ([#132](https://github.com/rackrot/pi-tools/issues/132)) ([ea50b46](https://github.com/rackrot/pi-tools/commit/ea50b463e9282a01d4a3f9dda03b317291b7e2a1)), closes [#131](https://github.com/rackrot/pi-tools/issues/131)
+
+
+### Documentation
+
+* align root and package READMEs with the code ([6b8d2bf](https://github.com/rackrot/pi-tools/commit/6b8d2bf0f3201044d022952bdf38887aba5ad999))
+
+
+### Miscellaneous Chores
+
+* **main:** release pi-core 0.16.0 ([#128](https://github.com/rackrot/pi-tools/issues/128)) ([dbfc25c](https://github.com/rackrot/pi-tools/commit/dbfc25c281542dbb1c02acf8ad86d79f5bfb3565))
+
+## [0.16.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.15.1...pi-core-v0.16.0) (2026-12-13)
+
+
+### Features
+
+* **bifrost:** add anthropic provider via typed route and oauth passthrough ([#130](https://github.com/rackrot/pi-tools/issues/130)) ([38903d1](https://github.com/rackrot/pi-tools/commit/38903d129a2532bfa44d585a0a0c2d0e38a585ee)), closes [#129](https://github.com/rackrot/pi-tools/issues/129)
 
 
 ### Documentation
