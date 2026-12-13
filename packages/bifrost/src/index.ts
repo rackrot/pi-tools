@@ -52,7 +52,7 @@ export default async function (pi: ExtensionAPI) {
 	const cache = join(getAgentDir(), "rackrot");
 	const [gateway, dev] = await Promise.allSettled([
 		fetchGatewayModels(config.baseUrl, key),
-		loadModelsDev(join(cache, "models-dev.json")),
+		loadModelsDev(join(cache, "models-dev.json"), { snapshotPath: config.modelsDevFile }),
 	]);
 	const index = dev.status === "fulfilled" ? dev.value : {};
 
