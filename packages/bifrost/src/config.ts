@@ -32,6 +32,8 @@ export interface BifrostConfig {
 	/** Keyed by the gateway's `provider/model` id. */
 	models: Record<string, ModelOverride>;
 	anthropic?: AnthropicConfig;
+	/** A saved models.dev `api.json`. When it parses, it replaces the fetch. */
+	modelsDevFile?: string;
 }
 
 export const DEFAULT_KEY_ENV = "BIFROST_VK";
@@ -75,6 +77,8 @@ export function parseConfig(global: Record<string, unknown>): BifrostConfig | un
 				>)
 			: {},
 		anthropic: parseAnthropic(raw.anthropic),
+		modelsDevFile:
+			typeof raw.modelsDevFile === "string" && raw.modelsDevFile ? raw.modelsDevFile : undefined,
 	};
 }
 

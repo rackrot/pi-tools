@@ -116,11 +116,35 @@ export function lookup(index: DevIndex, id: string): DevModel | undefined {
 	);
 }
 
-/** The cached index when under a day old, else a fresh fetch; a failed fetch falls back to any cache, else empty. */
+const FETCH_TIMEOUT_MS = 3_000;
+
+/** Whether `PI_OFFLINE` is set, with pi's values: `1`, `true` or `yes`. */
+export const isOffline = () =>
+	["1", "true", "yes"].includes((process.env.PI_OFFLINE ?? "").toLowerCase());
+
+export interface LoadOptions {
+	/** A models.dev `api.json` saved earlier, such as at image build. When it parses it is used and nothing is fetched. */
+	snapshotPath?: string;
+	/** Skip the fetch. Default: `PI_OFFLINE`. */
+	offline?: boolean;
+	fetchFn?: typeof fetch;
+}
+
+/**
+ * The snapshot when one is set and readable. Else the cached index when under a day old, else a fresh
+ * fetch (3 s, none when offline); without a fetch, or when it fails, any cache, else empty.
+ */
 export async function loadModelsDev(
 	cachePath: string,
-	fetchFn: typeof fetch = fetch,
+	{ snapshotPath, offline = isOffline(), fetchFn = fetch }: LoadOptions = {},
 ): Promise<DevIndex> {
+	if (snapshotPath) {
+		try {
+			return buildIndex(JSON.parse(readFileSync(snapshotPath, "utf8")));
+		} catch {
+			// Missing or invalid: fall through to the cache and the fetch.
+		}
+	}
 	const cached = () => {
 		try {
 			return JSON.parse(readFileSync(cachePath, "utf8")) as DevIndex;
@@ -132,8 +156,9 @@ export async function loadModelsDev(
 		const c = cached();
 		if (c) return c;
 	}
+	if (offline) return cached() ?? {};
 	try {
-		const res = await fetchFn(URL_, { signal: AbortSignal.timeout(15_000) });
+		const res = await fetchFn(URL_, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
 		if (!res.ok) throw new Error(`models.dev ${res.status}`);
 		const index = buildIndex((await res.json()) as never);
 		mkdirSync(dirname(cachePath), { recursive: true });

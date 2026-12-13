@@ -30,6 +30,7 @@ pi install npm:@rackrot/pi-bifrost
 - `apiKeyEnv`: environment variable holding a Bifrost virtual key (default `BIFROST_VK`), sent as a bearer token. The dashboard login does not work for inference.
 - `models`: models to add, keyed by the gateway's `provider/model` id, for ones `/v1/models` does not list, such as decision models. An entry for a listed model overrides what the gateway and models.dev report. Fields: `type` (`chat` or `decision`), `name`, `api` (`openai-completions` default, or `openai-responses`), `reasoning`, `input`, `contextWindow`, `maxTokens`, `cost` (US dollars per million tokens).
 - `anthropic`: optional, Claude through the gateway as a second provider, `bifrost-anthropic` (see below).
+- `modelsDevFile`: optional absolute path of a saved copy of `https://models.dev/api.json` (for example `curl -fsSL https://models.dev/api.json -o /opt/pi/models-dev.json` when building an image). When it exists and parses, it is the source of model facts and models.dev is never fetched, which suits hosts that block it. A missing or invalid file is ignored. Global config only.
 
 Without a `baseUrl` the extension does nothing. If the variable named by `apiKeyEnv` is unset, it warns at session start and registers no provider (neither `bifrost` nor `bifrost-anthropic`). `/rackrot-config` (section Bifrost) edits `baseUrl` and `apiKeyEnv`; set `models` in the file.
 
@@ -103,5 +104,5 @@ use the id of the Bifrost provider that serves them, here `openrouter-decision/â
 - Each fact is taken from the config entry, else the gateway, else models.dev, else a default (128k context, 16k output, text input, free).
 - Embedding, reranking and speech models are left out of the chat list.
 - Decision models use pi's `openai-decisions` classifier API, which matches the gateway's `/v1/decisions`.
-- The models.dev index is cached for a day at `<agent dir>/rackrot/models-dev.json`; a failed refresh uses the old cache.
+- Facts from models.dev come from `modelsDevFile` when it is set and parses, with no request at all. Otherwise the index is cached for a day at `<agent dir>/rackrot/models-dev.json`; a refresh waits at most 3 s, and a failed refresh uses the old cache. With `PI_OFFLINE` set to `1`, `true` or `yes` there is no refresh: the cache, even a stale one, else nothing (defaults apply).
 - Failover between accounts and providers is the gateway's job: configure it in Bifrost.
