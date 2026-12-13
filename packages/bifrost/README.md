@@ -51,7 +51,7 @@ The `/v1` provider only speaks the OpenAI wire formats. `bifrost.anthropic` regi
 }
 ```
 
-- `mode: "api"`: a regular Anthropic API key held by Bifrost, through the typed route `<baseUrl>/anthropic`. The virtual key (`apiKeyEnv`) is sent as `x-api-key` and `x-bf-vk`. UNCONFIRMED against a live gateway: whether the typed route accepts the key in these headers, and not only in `x-bf-vk`.
+- `mode: "api"`: a regular Anthropic API key held by Bifrost, through the typed route `<baseUrl>/anthropic`. The virtual key (`apiKeyEnv`) is sent as `x-api-key` and `x-bf-vk`. Probed live against Bifrost v2.9.0 on 2026-12-13: that request shape returns 200. The route answers from the gateway's provider key when the caller sends no Anthropic credential, and only for the models the virtual key and provider key allow (others return 403).
 - `mode: "oauth"`: a Claude subscription token (`sk-ant-oat…`, from `claude setup-token`) through `<baseUrl>/anthropic_passthrough`. The token comes from the variable named by `oauthTokenEnv` (default `CLAUDE_CODE_OAUTH_TOKEN`); pi's OAuth mode sends it as a bearer token with the Claude Code identity the subscription needs, and the virtual key goes in `x-bf-vk`. Without the token variable it warns at session start and registers no Claude provider.
 - `models`: bare ids (`claude-sonnet-5-5`, not `anthropic/claude-sonnet-5-5`), because virtual-key model allowlists match them literally. One mode per config. Facts (context, output limit, price, image input, reasoning) come from models.dev, else defaults.
 - Keys are `$VAR` references that pi resolves per request; nothing is written to disk. Like the rest of the block, this is read from the global config only.
