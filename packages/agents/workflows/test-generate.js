@@ -116,7 +116,7 @@ const scoped = await agent(
     `Find the behaviours in this scope worth a test: ${scope}`,
     `List at most ${max * 2} candidates. A candidate is behaviour with real logic (branching, parsing, validation, persistence, a side effect, authorization) that a real caller depends on.`,
     'For each, `bug` is ONE concrete, plausible bug in THIS code that a test would catch (e.g. "off-by-one drops the last page"); if you cannot name one, do not list the candidate.',
-    'Skip: getters, pass-throughs, config wiring, framework or library behaviour, presentation (layout, copy, CSS), several variations of one branch, and inputs no caller sends.',
+    'Skip: getters, pass-throughs, config wiring, framework or library behaviour, several variations of one branch, and inputs no caller sends.',
     'Check the existing tests: `existing` is "covered" if a test already catches that bug, "weak" if one touches it without catching it, else "none".',
     'Read only; change nothing.',
   ].join(' '),

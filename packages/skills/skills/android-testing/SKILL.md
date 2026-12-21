@@ -1,6 +1,6 @@
 ---
 name: android-testing
-description: 'Rules for writing, fixing and reviewing Android tests: Robolectric, Compose UI tests, Espresso, Hilt, anything in src/androidTest or needing android.* in src/test. Read it before answering such a question, even without project files: its rules differ from common defaults on what a UI test may assert, which runtime a test belongs in, the fix order for "Method d in android.util.Log not mocked", waiting instead of sleeping in a flaky Compose test, and pressed or focused state. Also for "No compose hierarchies found", onNodeWithText not finding a node, connectedDebugAndroidTest failures, Gradle Managed Devices. Not for plain JVM ViewModel tests with runTest or Turbine (kotlin-testing).'
+description: 'Rules for writing, fixing and reviewing Android tests: Robolectric, Compose UI tests, Espresso, Hilt, anything in src/androidTest or needing android.* in src/test. Read it before answering such a question, even without project files: its rules differ from common defaults on which runtime a test belongs in, the fix order for "Method d in android.util.Log not mocked", waiting instead of sleeping in a flaky Compose test, and pressed or focused state. Also for "No compose hierarchies found", onNodeWithText not finding a node, connectedDebugAndroidTest failures, Gradle Managed Devices. Not for plain JVM ViewModel tests with runTest or Turbine (kotlin-testing).'
 ---
 
 # Android testing
@@ -17,7 +17,7 @@ Not for:
 
 ## Rules that outrank any default
 
-- Assert behavior, state and side effects: a callback fired, a node enabled or absent, a row saved, a navigation target. Do not assert copy, labels, layout, colors or element order.
+- Assert behavior, state and side effects: a callback fired, a node enabled or absent, a row saved, a navigation target.
 - No coverage quotas and no coverage tooling unless the user asks. Do not add JaCoCo.
 - Screenshot tests only where the project already has them, or the user asks. Extend the existing tool and baselines; never introduce one.
 - A flaky test is fixed by waiting for a condition (see below), never by `Thread.sleep`, retries or a longer timeout alone.

@@ -20,7 +20,7 @@ Rules:
 2. Test observable behaviour through the public interface, not private calls, internals, or call order. A test should survive a refactor that keeps behaviour.
 3. Prefer the real module, database, or file system over mocks. Mock only at external boundaries (network, clock, third-party services).
 4. One scenario per test, named by scenario and outcome. Every test asserts something observable. Use fixed expected values; never compute the expected value with the code under test.
-5. Skip: framework or library behaviour, getters and pass-throughs, code with no logic, presentation (layout, copy, CSS classes), several variations of one branch, and inputs you cannot tie to a real caller.
+5. Skip: framework or library behaviour, getters and pass-throughs, code with no logic, several variations of one branch, and inputs you cannot tie to a real caller.
 6. Do not duplicate coverage that already exists. Check first.
 7. Run the new tests with the command you were given. They must pass on the current code unless you were told to write a failing regression test. Fix flakiness by removing the cause (sleeps, order dependence, shared state), never with retries.
 8. Do not weaken or delete an existing test. Do not commit.
