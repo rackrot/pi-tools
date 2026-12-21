@@ -101,6 +101,7 @@ use the id of the Bifrost provider that serves them, here `openrouter-decision/â
 ## Behavior
 
 - Models are listed at startup. A gateway that is unreachable then leaves the provider unregistered, with a notice at session start.
+- Chat requests to both providers carry the Pi session id in two headers: `CommandCode-Session-Id` ([Command Code rejects requests without one](https://commandcode.ai/docs/provider#session-id)) and `x-bf-session-id` (Bifrost keeps a session on the same provider key, and groups its requests in traces). A header that is already set, for example by another extension, is left alone. A subagent sends its own id. Compaction and branch summaries send a new id per call, because Pi gives them none. Decision requests, and extension calls that pass no `sessionId`, send neither header.
 - Each fact is taken from the config entry, else the gateway, else models.dev, else a default (128k context, 16k output, text input, free).
 - Embedding, reranking and speech models are left out of the chat list.
 - Decision models use pi's `openai-decisions` classifier API, which matches the gateway's `/v1/decisions`.
