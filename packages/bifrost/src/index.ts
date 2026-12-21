@@ -5,6 +5,7 @@ import { ANTHROPIC_PROVIDER, toAnthropicProvider } from "./anthropic.ts";
 import { loadConfig } from "./config.ts";
 import { fetchGatewayModels, toProviderModels } from "./models.ts";
 import { loadModelsDev } from "./models-dev.ts";
+import { toSessionProvider } from "./provider.ts";
 
 const PROVIDER = "bifrost";
 
@@ -63,17 +64,20 @@ export default async function (pi: ExtensionAPI) {
 			ctx.ui.notify(`bifrost: $${anthropic.oauthTokenEnv} is not set`, "warning"),
 		);
 	} else if (anthropic) {
-		pi.registerProvider(ANTHROPIC_PROVIDER, toAnthropicProvider(config, anthropic, index));
+		const claude = toAnthropicProvider(config, anthropic, index);
+		pi.registerProvider(toSessionProvider(ANTHROPIC_PROVIDER, claude));
 	}
 
 	if (gateway.status === "fulfilled") {
-		pi.registerProvider(PROVIDER, {
-			name: "Bifrost",
-			baseUrl: `${config.baseUrl}/v1`,
-			apiKey: `$${config.apiKeyEnv}`,
-			api: "openai-completions",
-			models: toProviderModels(gateway.value, index, config.models),
-		});
+		pi.registerProvider(
+			toSessionProvider(PROVIDER, {
+				name: "Bifrost",
+				baseUrl: `${config.baseUrl}/v1`,
+				apiKey: `$${config.apiKeyEnv}`,
+				api: "openai-completions",
+				models: toProviderModels(gateway.value, index, config.models),
+			}),
+		);
 	} else {
 		pi.on("session_start", (_e, ctx) =>
 			ctx.ui.notify(`bifrost: cannot list models: ${(gateway.reason as Error).message}`, "error"),
