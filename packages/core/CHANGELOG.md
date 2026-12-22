@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.1](https://github.com/rackrot/pi-tools/compare/pi-core-v0.16.0...pi-core-v0.16.1) (2026-12-22)
+
+
+### Miscellaneous Chores
+
+* **main:** release pi-core 0.16.0 ([#133](https://github.com/rackrot/pi-tools/issues/133)) ([1bbbc2f](https://github.com/rackrot/pi-tools/commit/1bbbc2f75269955e83a630b8199345b1286bd775))
+
 ## [0.16.0](https://github.com/rackrot/pi-tools/compare/pi-core-v0.15.1...pi-core-v0.16.0) (2026-12-13)
 
 
