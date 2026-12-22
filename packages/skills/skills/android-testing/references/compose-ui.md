@@ -34,7 +34,6 @@ No ViewModel, repository or navigation graph is built, so nothing asynchronous c
 ## Finders and semantics
 
 - Prefer semantics that express behavior: `assertIsEnabled`, `assertIsNotEnabled`, `assertIsSelected`, `assertIsToggleable`, `assertIsOn`, `assertDoesNotExist`.
-- Do not assert a label or a string just to see it. Finding a node by its text to click it is fine; asserting the text is the whole point of the test is a copy test.
 - Use `Modifier.testTag` for nodes with no stable semantics or with duplicate text. A tag is a test seam, not a first choice for every assertion.
 - `onNodeWithText`, `onNodeWithContentDescription` and tags search the merged tree: a `Button` with an `Icon` and `Text` is one node. Pass `useUnmergedTree = true` to reach a child: `onNodeWithText("Ada", useUnmergedTree = true)`. `assertIsDisplayed` may then behave differently, so check the result.
 - To see what the tree looks like, `composeTestRule.onRoot(useUnmergedTree = true).printToLog("TREE")` and read logcat or the Robolectric output. Remove it before finishing.
