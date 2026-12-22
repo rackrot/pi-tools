@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/rackrot/pi-tools/compare/pi-bifrost-v1.2.0...pi-bifrost-v1.3.0) (2026-12-22)
+
+
+### Features
+
+* send the session id to Command Code and Bifrost from pi-bifrost ([#135](https://github.com/rackrot/pi-tools/issues/135)) ([b043103](https://github.com/rackrot/pi-tools/commit/b04310339d473f445de02269fc75989dfc868b0b))
+
 ## [1.2.0](https://github.com/rackrot/pi-tools/compare/pi-bifrost-v1.1.0...pi-bifrost-v1.2.0) (2026-12-13)
 
 
