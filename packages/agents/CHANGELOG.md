@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.2](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.11.1...pi-agents-v0.11.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* let component UI behaviour and presentation be tested ([#134](https://github.com/rackrot/pi-tools/issues/134)) ([d283bff](https://github.com/rackrot/pi-tools/commit/d283bff0c027789e7d3881e8611931adecfb9f93))
+
 ## [0.11.1](https://github.com/rackrot/pi-tools/compare/pi-agents-v0.11.0...pi-agents-v0.11.1) (2026-12-13)
 
 
